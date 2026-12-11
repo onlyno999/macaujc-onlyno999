@@ -12,6 +12,7 @@
 - 本地历史：`~/workspace/macaujc/history.txt`（2026-12-11拉取时365期：2025345–2026344，共2555个球）
 - 预测文件：`~/workspace/macaujc/<期号>_预测不可能出现6码.txt`
 - 台账：`~/workspace/macaujc/方法与战绩.md`，本技能的 `references/战绩.md` 与之同步
+- 网页：本仓根目录 `index.html`，GitHub Pages 地址 https://onlyno999.github.io/macaujc-onlyno999/ ，每天21:35跑完核对+预测后，用 `scripts/update_page.py` 重新生成并推送，自动更新预测、核对结果、成功率和下一期
 
 ## 成功标准（用户定，不许改）
 预测的6个号，一个都没出现在当期开出的7个号里 = 成功；

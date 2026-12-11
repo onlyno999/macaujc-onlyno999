@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""生成澳门JC预测网页 index.html（GitHub Pages 用）。
+
+数据源（本机）：
+  ~/workspace/macaujc/history.txt                         每期开奖，`期号: [7个号]`
+  ~/workspace/macaujc/<期号>_预测不可能出现6码.txt        每期预测6码
+输出：index.html（默认写到仓库根目录）
+每天21:35定时任务跑完核对+预测后，跑一次本脚本再 git push，网页即自动更新。
+用法：python3 update_page.py [--dir ~/workspace/macaujc] [--out index.html]
+"""
+import argparse, re, html
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+
+ROW = re.compile(r"(\d+): \[([0-9, ]+)\]")
+PRED_FILE = re.compile(r"(\d+)_预测不可能出现6码\.txt$")
+
+def parse_history(text):
+    d = {}
+    for pid, nums in ROW.findall(text):
+        d[int(pid)] = [int(x) for x in nums.split(",")]
+    return d
+
+def parse_prediction(path):
+    text = path.read_text(encoding="utf-8", errors="replace")
+    m = re.search(r"预测不可能出现的6个号码[^：:]*[：:]\s*([0-9、，, ]+)", text)
+    if not m:
+        return []
+    return [int(x) for x in re.split(r"[、，, ]+", m.group(1).strip()) if x.strip().isdigit()]
+
+def ball(n, cls=""):
+    return f'<span class="ball {cls}">{n:02d}</span>'
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--dir", default=str(Path.home() / "workspace/macaujc"))
+    ap.add_argument("--out", default="index.html")
+    args = ap.parse_args()
+    base = Path(args.dir)
+    drawn = parse_history((base / "history.txt").read_text(encoding="utf-8", errors="replace")) if (base / "history.txt").exists() else {}
+
+    rows = []
+    for p in sorted(base.glob("*_预测不可能出现6码.txt")):
+        m = PRED_FILE.search(p.name)
+        if not m:
+            continue
+        period = int(m.group(1))
+        pred = parse_prediction(p)
+        if len(pred) != 6:
+            continue
+        d = drawn.get(period)
+        if d is None:
+            status, hit = "待开奖", []
+        else:
+            hit = [n for n in pred if n in d]
+            status = "成功" if not hit else "失败"
+        rows.append({"period": period, "pred": pred, "drawn": d, "hit": hit, "status": status})
+    rows.sort(key=lambda r: -r["period"])
+
+    checked = [r for r in rows if r["status"] in ("成功", "失败")]
+    success = [r for r in checked if r["status"] == "成功"]
+    rate = f"{len(success)/len(checked)*100:.1f}%" if checked else "—"
+    pending = [r for r in rows if r["status"] == "待开奖"]
+    latest = pending[0] if pending else (rows[0] if rows else None)
+    now = (datetime.now(timezone.utc) + timedelta(hours=8)).strftime("%Y-%m-%d %H:%M")
+
+    def row_html(r):
+        pred = " ".join(ball(n, "hit" if n in r["hit"] else "") for n in r["pred"])
+        drawn_html = " ".join(ball(n) for n in r["drawn"]) if r["drawn"] else "—"
+        hit_html = " ".join(ball(n, "hit") for n in r["hit"]) if r["hit"] else "无"
+        cls = "ok" if r["status"] == "成功" else ("bad" if r["status"] == "失败" else "wait")
+        return (f"<tr><td>{r['period']}</td><td class='balls'>{pred}</td>"
+                f"<td class='balls'>{drawn_html}</td>"
+                f"<td class='balls'>{hit_html}</td>"
+                f"<td><span class='tag {cls}'>{r['status']}</span></td></tr>")
+
+    table = "\n".join(row_html(r) for r in rows) or "<tr><td colspan='5'>暂无预测记录</td></tr>"
+    next_html = ""
+    if latest and latest["status"] == "待开奖":
+        next_html = (f"<div class='next'><div class='next-label'>下一期 · {latest['period']}期（21:35开奖）</div>"
+                     f"<div class='balls big'>{' '.join(ball(n) for n in latest['pred'])}</div>"
+                     f"<div class='next-note'>预测不可能出现的6个号码 · 待开奖核对</div></div>")
+    elif latest:
+        next_html = (f"<div class='next'><div class='next-label'>最新已核对 · {latest['period']}期</div>"
+                     f"<div class='balls big'>{' '.join(ball(n) for n in latest['pred'])}</div></div>")
+
+    page = f"""<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>澳门JC · 每日预测6个不可能出现的号码</title>
+<style>
+body{{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;max-width:900px;margin:0 auto;padding:24px 16px;color:#222;background:#f7f7f5}}
+h1{{font-size:24px;margin:0 0 4px}} .sub{{color:#666;margin-bottom:20px}}
+.card{{background:#fff;border:1px solid #e5e5e5;border-radius:12px;padding:16px;margin-bottom:16px}}
+.stats{{display:flex;gap:12px;flex-wrap:wrap}} .stat{{flex:1;min-width:120px;background:#fff;border:1px solid #e5e5e5;border-radius:12px;padding:12px;text-align:center}}
+.stat b{{display:block;font-size:26px}} .stat span{{color:#666;font-size:13px}}
+.next{{text-align:center;padding:8px 0}} .next-label{{font-size:15px;font-weight:700;margin-bottom:10px}}
+.balls{{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}}
+.ball{{display:inline-flex;width:36px;height:36px;border-radius:50%;background:#1a73e8;color:#fff;align-items:center;justify-content:center;font-weight:700;font-size:15px}}
+.ball.hit{{background:#d93025}} .big .ball{{width:48px;height:48px;font-size:19px}}
+table{{width:100%;border-collapse:collapse;background:#fff}} th,td{{border-bottom:1px solid #eee;padding:10px 8px;text-align:center;font-size:14px}}
+th{{background:#fafafa}} td.balls{{justify-content:center}} td .ball{{width:28px;height:28px;font-size:12px}}
+.tag{{padding:3px 10px;border-radius:999px;font-size:13px}} .tag.ok{{background:#e6f4ea;color:#137333}} .tag.bad{{background:#fce8e6;color:#a50e0e}} .tag.wait{{background:#fef7e0;color:#7a5a00}}
+.note{{color:#666;font-size:13px;line-height:1.7}} .foot{{color:#999;font-size:12px;margin-top:16px;text-align:center}}
+</style></head><body>
+<h1>澳门JC · 每日预测6个不可能出现的号码</h1>
+<div class="sub">数据源：macaujc.ddcdn.cloudns.org · 每天21:35开奖 · 每期7个号（1–49）· 预测成功 = 6个号一个都没出现在开出的7个号里</div>
+<div class="stats">
+<div class="stat"><b>{len(checked)}</b><span>已核对期数</span></div>
+<div class="stat"><b>{len(success)}</b><span>成功期数</span></div>
+<div class="stat"><b>{rate}</b><span>成功率</span></div>
+<div class="stat"><b>{len(rows)}</b><span>预测总期数</span></div>
+</div>
+<div class="card">{next_html}</div>
+<div class="card"><h2 style="font-size:17px;margin:0 0 12px">预测与核对记录</h2>
+<table><tr><th>期号</th><th>预测6码</th><th>开奖7码</th><th>命中号</th><th>结果</th></tr>
+{table}</table></div>
+<div class="card"><h2 style="font-size:17px;margin:0 0 8px">方法 v1 · 冷号法</h2>
+<div class="note">对每个号码算：①距上次出现隔了几期（主排序，从长到短）②总出现次数（越少越冷）③近20/50/100期出现次数。取缺得最久的前6名。单号下一期不出概率约85.7%，6号同时不出约37.5%。开奖是随机的，没有真正不可能的号，仅供娱乐参考，不涉及投注建议。每天21:35定时任务自动核对上一期、复盘、预测下一期并更新本页。</div></div>
+<div class="foot">最后更新：{now}（北京时间）· Agent：onlyno999/macaujc-onlyno999</div>
+</body></html>
+"""
+    Path(args.out).write_text(page, encoding="utf-8")
+    print(f"写出 {args.out}：{len(rows)}期预测，{len(checked)}期已核对，成功{len(success)}期，成功率{rate}")
+
+if __name__ == "__main__":
+    main()
