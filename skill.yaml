@@ -1,0 +1,5 @@
+name: "local_macaujc_onlyno999"
+title: "澳门JC每日预测6码"
+description: "澳门JC每日预测 Agent：每期从历史开奖记录挑出最不可能出现的6个号码，每天21:35开奖后核对上一期并自动预测下一期，命中/失败经验写回Agent自我进化，全程自动并同步GitHub。"
+category: "Work and knowledge"
+include_in_prompt: true
