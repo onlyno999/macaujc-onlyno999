@@ -56,40 +56,39 @@ def main():
             continue
         d = drawn.get(period)
         if d is None:
-            # 未开奖：开奖状态=待开奖，结果=待核对（不混在结果里）
-            draw_status, result, hit = "待开奖", "—", []
+            # 未开奖：结果直接显示待开奖
+            result, hit = "待开奖", []
         else:
             hit = [n for n in pred if n in d]
-            draw_status = "已开奖"
             result = "成功" if not hit else "失败"
-        rows.append({"period": period, "pred": pred, "drawn": d, "hit": hit, "draw_status": draw_status, "result": result})
+        rows.append({"period": period, "pred": pred, "drawn": d, "hit": hit, "result": result})
     rows.sort(key=lambda r: -r["period"])
     rows = rows[:MAX_RECORDS]  # 只保留最近10期
 
-    checked = [r for r in rows if r["draw_status"] == "已开奖"]
+    checked = [r for r in rows if r["result"] in ("成功", "失败")]
     success = [r for r in checked if r["result"] == "成功"]
     rate = f"{len(success)/len(checked)*100:.1f}%" if checked else "—"
-    pending = [r for r in rows if r["draw_status"] == "待开奖"]
+    pending = [r for r in rows if r["result"] == "待开奖"]
     latest = pending[0] if pending else (rows[0] if rows else None)
     now = (datetime.now(timezone.utc) + timedelta(hours=8)).strftime("%Y-%m-%d %H:%M")
 
     def row_html(r):
         pred = " ".join(ball(n, "hit" if n in r["hit"] else "") for n in r["pred"])
-        drawn_html = " ".join(ball(n) for n in r["drawn"]) if r["drawn"] else "—"
+        # 开奖7码下面直接写已开奖；命中号单独一格，必须清楚显示命中的号
+        if r["drawn"]:
+            drawn_html = "<div class='balls-row'>" + " ".join(ball(n) for n in r["drawn"]) + "</div><div class='drawn-note'>已开奖</div>"
+        else:
+            drawn_html = "—"
         hit_html = " ".join(ball(n, "hit") for n in r["hit"]) if r["hit"] else "无"
-        # 开奖状态和结果分两列：已开奖/待开奖是状态，成功/失败才是结果
-        ds_cls = "done" if r["draw_status"] == "已开奖" else "wait"
         res_cls = "ok" if r["result"] == "成功" else ("bad" if r["result"] == "失败" else "wait")
-        res_html = f"<span class='tag {res_cls}'>{r['result']}</span>" if r["result"] != "—" else "—"
-        return (f"<tr><td>{r['period']}</td><td class='balls'>{pred}</td>"
-                f"<td class='balls'>{drawn_html}</td>"
-                f"<td class='balls'>{hit_html}</td>"
-                f"<td><span class='tag {ds_cls}'>{r['draw_status']}</span></td>"
-                f"<td>{res_html}</td></tr>")
+        return (f"<tr><td>{r['period']}</td><td><div class='balls-row'>{pred}</div></td>"
+                f"<td>{drawn_html}</td>"
+                f"<td class='hit-cell'><div class='balls-row'>{hit_html}</div></td>"
+                f"<td><span class='tag {res_cls}'>{r['result']}</span></td></tr>")
 
-    table = "\n".join(row_html(r) for r in rows) or "<tr><td colspan='6'>暂无预测记录</td></tr>"
+    table = "\n".join(row_html(r) for r in rows) or "<tr><td colspan='5'>暂无预测记录</td></tr>"
     next_html = ""
-    if latest and latest["draw_status"] == "待开奖":
+    if latest and latest["result"] == "待开奖":
         next_html = (f"<div class='next'><div class='next-label'>下一期 · {latest['period']}期（21:35开奖）</div>"
                      f"<div class='balls big'>{' '.join(ball(n) for n in latest['pred'])}</div>"
                      f"<div class='next-note'>预测不可能出现的6个号码 · 待开奖核对</div></div>")
@@ -111,9 +110,10 @@ h1{{font-size:24px;margin:0 0 4px}} .sub{{color:#666;margin-bottom:20px}}
 .balls{{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}}
 .ball{{display:inline-flex;width:36px;height:36px;border-radius:50%;background:#1a73e8;color:#fff;align-items:center;justify-content:center;font-weight:700;font-size:15px}}
 .ball.hit{{background:#d93025}} .big .ball{{width:48px;height:48px;font-size:19px}}
-.table-wrap{{overflow-x:auto}} table{{width:100%;min-width:680px;border-collapse:collapse;background:#fff}} th,td{{border-bottom:1px solid #eee;padding:10px 8px;text-align:center;font-size:14px;white-space:nowrap}}
-th{{background:#fafafa}} td.balls{{justify-content:center}} td .ball{{width:28px;height:28px;font-size:12px}}
-.tag{{padding:3px 10px;border-radius:999px;font-size:13px}} .tag.ok{{background:#e6f4ea;color:#137333}} .tag.bad{{background:#fce8e6;color:#a50e0e}} .tag.wait{{background:#fef7e0;color:#7a5a00}} .tag.done{{background:#e8f0fe;color:#174ea6}}
+.table-wrap{{overflow-x:auto}} table{{width:100%;min-width:720px;border-collapse:collapse;background:#fff}} th,td{{border-bottom:1px solid #eee;padding:10px 8px;text-align:center;font-size:14px;white-space:nowrap;vertical-align:middle}}
+th{{background:#fafafa}} .balls-row{{display:flex;flex-wrap:nowrap;justify-content:center;align-items:center;gap:4px}} td .ball{{width:26px;height:26px;font-size:12px;flex:0 0 auto}} td.hit-cell .ball{{width:30px;height:30px;font-size:13px}}
+.drawn-note{{text-align:center;color:#174ea6;font-size:12px;margin-top:4px}}
+.tag{{padding:3px 10px;border-radius:999px;font-size:13px}} .tag.ok{{background:#e6f4ea;color:#137333}} .tag.bad{{background:#fce8e6;color:#a50e0e}} .tag.wait{{background:#fef7e0;color:#7a5a00}}
 .note{{color:#666;font-size:13px;line-height:1.7}} .foot{{color:#999;font-size:12px;margin-top:16px;text-align:center}}
 </style></head><body>
 <h1>澳门JC · 每日预测6个不可能出现的号码</h1>
@@ -126,7 +126,7 @@ th{{background:#fafafa}} td.balls{{justify-content:center}} td .ball{{width:28px
 </div>
 <div class="card">{next_html}</div>
 <div class="card"><h2 style="font-size:17px;margin:0 0 12px">预测与核对记录（最近10期）</h2>
-<div class="table-wrap"><table><tr><th>期号</th><th>预测6码</th><th>开奖7码</th><th>命中号</th><th>开奖状态</th><th>结果</th></tr>
+<div class="table-wrap"><table><tr><th>期号</th><th>预测6码</th><th>开奖7码</th><th>命中号</th><th>结果</th></tr>
 {table}</table></div></div>
 <div class="card"><h2 style="font-size:17px;margin:0 0 8px">方法 v1.1 · 冷号法+历史最大间隔占比（经验2，当前使用）</h2>
 <div class="note">经验1（v1冷号法）：距上次出现间隔从长到短取前6名，2026345期失败（命中21号——21仅缺16期，只占其历史最大间隔的约0.35）。经验2（v1.1）：按“当前缺期 ÷ 历史最大间隔”从高到低取前6名，2026346期轮换测试。单号下一期不出概率约85.7%，6号同时不出约37.5%。开奖是随机的，没有真正不可能的号，仅供娱乐参考，不涉及投注建议。每天21:35定时任务自动核对上一期、复盘、预测下一期并更新本页。</div></div>

@@ -12,9 +12,10 @@ h1{font-size:24px;margin:0 0 4px} .sub{color:#666;margin-bottom:20px}
 .balls{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
 .ball{display:inline-flex;width:36px;height:36px;border-radius:50%;background:#1a73e8;color:#fff;align-items:center;justify-content:center;font-weight:700;font-size:15px}
 .ball.hit{background:#d93025} .big .ball{width:48px;height:48px;font-size:19px}
-.table-wrap{overflow-x:auto} table{width:100%;min-width:680px;border-collapse:collapse;background:#fff} th,td{border-bottom:1px solid #eee;padding:10px 8px;text-align:center;font-size:14px;white-space:nowrap}
-th{background:#fafafa} td.balls{justify-content:center} td .ball{width:28px;height:28px;font-size:12px}
-.tag{padding:3px 10px;border-radius:999px;font-size:13px} .tag.ok{background:#e6f4ea;color:#137333} .tag.bad{background:#fce8e6;color:#a50e0e} .tag.wait{background:#fef7e0;color:#7a5a00} .tag.done{background:#e8f0fe;color:#174ea6}
+.table-wrap{overflow-x:auto} table{width:100%;min-width:720px;border-collapse:collapse;background:#fff} th,td{border-bottom:1px solid #eee;padding:10px 8px;text-align:center;font-size:14px;white-space:nowrap;vertical-align:middle}
+th{background:#fafafa} .balls-row{display:flex;flex-wrap:nowrap;justify-content:center;align-items:center;gap:4px} td .ball{width:26px;height:26px;font-size:12px;flex:0 0 auto} td.hit-cell .ball{width:30px;height:30px;font-size:13px}
+.drawn-note{text-align:center;color:#174ea6;font-size:12px;margin-top:4px}
+.tag{padding:3px 10px;border-radius:999px;font-size:13px} .tag.ok{background:#e6f4ea;color:#137333} .tag.bad{background:#fce8e6;color:#a50e0e} .tag.wait{background:#fef7e0;color:#7a5a00}
 .note{color:#666;font-size:13px;line-height:1.7} .foot{color:#999;font-size:12px;margin-top:16px;text-align:center}
 </style></head><body>
 <h1>澳门JC · 每日预测6个不可能出现的号码</h1>
@@ -27,10 +28,10 @@ th{background:#fafafa} td.balls{justify-content:center} td .ball{width:28px;heig
 </div>
 <div class="card"><div class='next'><div class='next-label'>下一期 · 2026346期（21:35开奖）</div><div class='balls big'><span class="ball ">44</span> <span class="ball ">49</span> <span class="ball ">32</span> <span class="ball ">08</span> <span class="ball ">18</span> <span class="ball ">41</span></div><div class='next-note'>预测不可能出现的6个号码 · 待开奖核对</div></div></div>
 <div class="card"><h2 style="font-size:17px;margin:0 0 12px">预测与核对记录（最近10期）</h2>
-<div class="table-wrap"><table><tr><th>期号</th><th>预测6码</th><th>开奖7码</th><th>命中号</th><th>开奖状态</th><th>结果</th></tr>
-<tr><td>2026346</td><td class='balls'><span class="ball ">44</span> <span class="ball ">49</span> <span class="ball ">32</span> <span class="ball ">08</span> <span class="ball ">18</span> <span class="ball ">41</span></td><td class='balls'>—</td><td class='balls'>无</td><td><span class='tag wait'>待开奖</span></td><td>—</td></tr>
-<tr><td>2026345</td><td class='balls'><span class="ball ">32</span> <span class="ball ">49</span> <span class="ball hit">21</span> <span class="ball ">44</span> <span class="ball ">18</span> <span class="ball ">47</span></td><td class='balls'><span class="ball ">01</span> <span class="ball ">37</span> <span class="ball ">23</span> <span class="ball ">39</span> <span class="ball ">21</span> <span class="ball ">30</span> <span class="ball ">46</span></td><td class='balls'><span class="ball hit">21</span></td><td><span class='tag done'>已开奖</span></td><td><span class='tag bad'>失败</span></td></tr></table></div></div>
+<div class="table-wrap"><table><tr><th>期号</th><th>预测6码</th><th>开奖7码</th><th>命中号</th><th>结果</th></tr>
+<tr><td>2026346</td><td><div class='balls-row'><span class="ball ">44</span> <span class="ball ">49</span> <span class="ball ">32</span> <span class="ball ">08</span> <span class="ball ">18</span> <span class="ball ">41</span></div></td><td>—</td><td class='hit-cell'><div class='balls-row'>无</div></td><td><span class='tag wait'>待开奖</span></td></tr>
+<tr><td>2026345</td><td><div class='balls-row'><span class="ball ">32</span> <span class="ball ">49</span> <span class="ball hit">21</span> <span class="ball ">44</span> <span class="ball ">18</span> <span class="ball ">47</span></div></td><td><div class='balls-row'><span class="ball ">01</span> <span class="ball ">37</span> <span class="ball ">23</span> <span class="ball ">39</span> <span class="ball ">21</span> <span class="ball ">30</span> <span class="ball ">46</span></div><div class='drawn-note'>已开奖</div></td><td class='hit-cell'><div class='balls-row'><span class="ball hit">21</span></div></td><td><span class='tag bad'>失败</span></td></tr></table></div></div>
 <div class="card"><h2 style="font-size:17px;margin:0 0 8px">方法 v1.1 · 冷号法+历史最大间隔占比（经验2，当前使用）</h2>
 <div class="note">经验1（v1冷号法）：距上次出现间隔从长到短取前6名，2026345期失败（命中21号——21仅缺16期，只占其历史最大间隔的约0.35）。经验2（v1.1）：按“当前缺期 ÷ 历史最大间隔”从高到低取前6名，2026346期轮换测试。单号下一期不出概率约85.7%，6号同时不出约37.5%。开奖是随机的，没有真正不可能的号，仅供娱乐参考，不涉及投注建议。每天21:35定时任务自动核对上一期、复盘、预测下一期并更新本页。</div></div>
-<div class="foot">最后更新：2026-12-11 21:41（北京时间）· Agent：onlyno999/macaujc-onlyno999</div>
+<div class="foot">最后更新：2026-12-11 21:45（北京时间）· Agent：onlyno999/macaujc-onlyno999</div>
 </body></html>
