@@ -99,7 +99,7 @@ def main():
     page = f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>澳门JC · 每日预测6个不可能出现的号码</title>
+<title>Muse Ai澳门 · 每日《六不开玩法》</title>
 <style>
 body{{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;max-width:900px;margin:0 auto;padding:24px 16px;color:#222;background:#f7f7f5}}
 h1{{font-size:24px;margin:0 0 4px}} .sub{{color:#666;margin-bottom:20px}}
@@ -116,8 +116,8 @@ th{{background:#fafafa}} .balls-row{{display:flex;flex-wrap:nowrap;justify-conte
 .tag{{padding:3px 10px;border-radius:999px;font-size:13px}} .tag.ok{{background:#e6f4ea;color:#137333}} .tag.bad{{background:#fce8e6;color:#a50e0e}} .tag.wait{{background:#fef7e0;color:#7a5a00}}
 .note{{color:#666;font-size:13px;line-height:1.7}} .foot{{color:#999;font-size:12px;margin-top:16px;text-align:center}}
 </style></head><body>
-<h1>澳门JC · 每日预测6个不可能出现的号码</h1>
-<div class="sub">每天21:35开奖 · 每期7个号（1–49）· 预测成功 = 6个号一个都没出现在开出的7个号里</div>
+<h1>Muse Ai澳门 · 每日《六不开玩法》</h1>
+<div class="sub">每天21:35出结果 5分钟左右刷新下一期 · 每期7个号（1–49）· 六不开的号码 · 预测成功 = 6个号一个都没出现在开出的7个号里</div>
 <div class="stats">
 <div class="stat"><b>{len(checked)}</b><span>已核对期数</span></div>
 <div class="stat"><b>{len(success)}</b><span>成功期数</span></div>
