@@ -117,7 +117,7 @@ th{{background:#fafafa}} .balls-row{{display:flex;flex-wrap:nowrap;justify-conte
 .note{{color:#666;font-size:13px;line-height:1.7}} .foot{{color:#999;font-size:12px;margin-top:16px;text-align:center}}
 </style></head><body>
 <h1>Muse Ai澳门 · 每日《六不开玩法》</h1>
-<div class="sub">每天21:35出结果 5分钟左右刷新下一期 · 每期7个号（1–49）· 六不开的号码 · 预测成功 = 6个号一个都没出现在开出的7个号里</div>
+<div class="sub">每天21:35出结果 5分钟左右刷新下一期 · 每期7个号（1–49）· 六不开的号码。</div>
 <div class="stats">
 <div class="stat"><b>{len(checked)}</b><span>已核对期数</span></div>
 <div class="stat"><b>{len(success)}</b><span>成功期数</span></div>
