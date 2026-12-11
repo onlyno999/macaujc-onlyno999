@@ -146,7 +146,23 @@ reg("S98_缺期平方加低频", lambda f: top6(C, lambda x: (-(f[x]["gap"] ** 2
 reg("S99_最大间隔减缺期再加频次", lambda f: top6(C, lambda x: ((f[x]["maxgap"] - f[x]["gap"]) - 0.3 * (60 - f[x]["freq"]), f[x]["freq"])))
 reg("S100_均值减近20", lambda f: top6(C, lambda x: (-(f[x]["mean_gap"] - f[x]["w20"]), f[x]["freq"])))
 
-assert len(SCHEMES) == 100, len(SCHEMES)
+# ---- 101-106 贝叶斯后验（Beta先验，均值1/7，后验出现概率最低） ----
+reg("S101_贝叶斯后验最低弱先验", lambda f: top6(C, lambda x: (f[x]["post_p1"], -f[x]["gap"])))
+reg("S102_贝叶斯后验最低强先验", lambda f: top6(C, lambda x: (f[x]["post_p7"], -f[x]["gap"])))
+reg("S103_贝叶斯近20期后验最低", lambda f: top6(C, lambda x: (f[x]["post_w20"], -f[x]["gap"])))
+reg("S104_贝叶斯近50期后验最低", lambda f: top6(C, lambda x: (f[x]["post_w50"], -f[x]["gap"])))
+reg("S105_贝叶斯衰减频次后验最低", lambda f: top6(C, lambda x: (f[x]["post_decay"], -f[x]["gap"])))
+reg("S106_贝叶斯后验减缺期", lambda f: top6(C, lambda x: (f[x]["post_p1"] - 0.02 * f[x]["gap"], f[x]["freq"])))
+
+# ---- 107-112 马尔可夫转移概率（下一期出现概率最低） ----
+reg("S107_马尔可夫按号转移最低", lambda f: top6(C, lambda x: (f[x]["ptrans_self"], -f[x]["gap"])))
+reg("S108_马尔可夫按缺期汇总转移最低", lambda f: top6(C, lambda x: (f[x]["ptrans_pool"], -f[x]["gap"])))
+reg("S109_马尔可夫缺期封顶15转移最低", lambda f: top6(C, lambda x: (f[x]["ptrans_pool15"], -f[x]["gap"])))
+reg("S110_马尔可夫尾数转移最低", lambda f: top6(C, lambda x: (f[x]["ptrans_tail"], -f[x]["gap"])))
+reg("S111_马尔可夫转移乘总频次", lambda f: top6(C, lambda x: (f[x]["ptrans_self"] * (f[x]["freq"] / 50), -f[x]["gap"])))
+reg("S112_贝叶斯加马尔可夫综合", lambda f: top6(C, lambda x: (f[x]["post_p1"] + f[x]["ptrans_self"], -f[x]["gap"])))
+
+assert len(SCHEMES) == 112, len(SCHEMES)
 
 if __name__ == "__main__":
     print(f"共 {len(SCHEMES)} 个方案")
