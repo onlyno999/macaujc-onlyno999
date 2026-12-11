@@ -23,7 +23,11 @@ def parse_history(text):
 
 def parse_prediction(path):
     text = path.read_text(encoding="utf-8", errors="replace")
-    m = re.search(r"预测不可能出现的6个号码[^：:]*[：:]\s*([0-9、，, ]+)", text)
+    idx = text.find("预测不可能出现的6个号码")
+    if idx < 0:
+        return []
+    # 标题行里可能含“经验2：”这类冒号，直接取标题后第一组“6个号、分隔”的数字串
+    m = re.search(r"([0-9]{1,2}(?:[、，, ]+[0-9]{1,2}){5})", text[idx:])
     if not m:
         return []
     return [int(x) for x in re.split(r"[、，, ]+", m.group(1).strip()) if x.strip().isdigit()]
@@ -118,8 +122,8 @@ th{{background:#fafafa}} td.balls{{justify-content:center}} td .ball{{width:28px
 <div class="card"><h2 style="font-size:17px;margin:0 0 12px">预测与核对记录（最近10期）</h2>
 <table><tr><th>期号</th><th>预测6码</th><th>开奖7码</th><th>命中号</th><th>结果</th></tr>
 {table}</table></div>
-<div class="card"><h2 style="font-size:17px;margin:0 0 8px">方法 v1 · 冷号法</h2>
-<div class="note">对每个号码算：①距上次出现隔了几期（主排序，从长到短）②总出现次数（越少越冷）③近20/50/100期出现次数。取缺得最久的前6名。单号下一期不出概率约85.7%，6号同时不出约37.5%。开奖是随机的，没有真正不可能的号，仅供娱乐参考，不涉及投注建议。每天21:35定时任务自动核对上一期、复盘、预测下一期并更新本页。</div></div>
+<div class="card"><h2 style="font-size:17px;margin:0 0 8px">方法 v1.1 · 冷号法+历史最大间隔占比（经验2，当前使用）</h2>
+<div class="note">经验1（v1冷号法）：距上次出现间隔从长到短取前6名，2026345期失败（命中21号——21仅缺16期，只占其历史最大间隔的约0.35）。经验2（v1.1）：按“当前缺期 ÷ 历史最大间隔”从高到低取前6名，2026346期轮换测试。单号下一期不出概率约85.7%，6号同时不出约37.5%。开奖是随机的，没有真正不可能的号，仅供娱乐参考，不涉及投注建议。每天21:35定时任务自动核对上一期、复盘、预测下一期并更新本页。</div></div>
 <div class="foot">最后更新：{now}（北京时间）· Agent：onlyno999/macaujc-onlyno999</div>
 </body></html>
 """
