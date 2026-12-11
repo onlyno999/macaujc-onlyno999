@@ -28,8 +28,11 @@ def fetch_text(url=URL):
         return subprocess.check_output(["curl", "-s", url], timeout=30).decode("utf-8", "replace")
 
 def parse(text):
+    # 用户定（2026-12-11）：只看2026年的历史，2025年的不参考
     data = []
     for pid, nums in ROW.findall(text):
+        if int(pid) < 2026001:
+            continue
         data.append((int(pid), [int(x) for x in nums.split(",")]))
     data.sort(reverse=True)  # 最新在前
     return data
@@ -88,7 +91,7 @@ def main(argv):
         print(f"最新一期 {data[0][0]}: {data[0][1]}")
         print(f"下一期 {nxt} 预测不可能出现的6码（冷号法）：")
         for n, s in predict(data):
-            print(f"  {n:02d}：缺{s['gap']}期，上次{s['last_period']}，365期共{s['total']}次，近20期{s['r20']}次")
+            print(f"  {n:02d}：缺{s['gap']}期，上次{s['last_period']}，{len(data)}期共{s['total']}次，近20期{s['r20']}次")
         return 0
     if cmd == "check":
         period = int(argv[2])
