@@ -39,6 +39,8 @@ def main():
     base = Path(args.dir)
     drawn = parse_history((base / "history.txt").read_text(encoding="utf-8", errors="replace")) if (base / "history.txt").exists() else {}
 
+    # 用户定：历史记录最多保存10期（网页和战绩表只显示最近10期，滚动）
+    MAX_RECORDS = 10
     rows = []
     for p in sorted(base.glob("*_预测不可能出现6码.txt")):
         m = PRED_FILE.search(p.name)
@@ -56,6 +58,7 @@ def main():
             status = "成功" if not hit else "失败"
         rows.append({"period": period, "pred": pred, "drawn": d, "hit": hit, "status": status})
     rows.sort(key=lambda r: -r["period"])
+    rows = rows[:MAX_RECORDS]  # 只保留最近10期
 
     checked = [r for r in rows if r["status"] in ("成功", "失败")]
     success = [r for r in checked if r["status"] == "成功"]
@@ -112,7 +115,7 @@ th{{background:#fafafa}} td.balls{{justify-content:center}} td .ball{{width:28px
 <div class="stat"><b>{len(rows)}</b><span>预测总期数</span></div>
 </div>
 <div class="card">{next_html}</div>
-<div class="card"><h2 style="font-size:17px;margin:0 0 12px">预测与核对记录</h2>
+<div class="card"><h2 style="font-size:17px;margin:0 0 12px">预测与核对记录（最近10期）</h2>
 <table><tr><th>期号</th><th>预测6码</th><th>开奖7码</th><th>命中号</th><th>结果</th></tr>
 {table}</table></div>
 <div class="card"><h2 style="font-size:17px;margin:0 0 8px">方法 v1 · 冷号法</h2>

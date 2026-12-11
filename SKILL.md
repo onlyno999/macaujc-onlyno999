@@ -13,6 +13,7 @@
 - 预测文件：`~/workspace/macaujc/<期号>_预测不可能出现6码.txt`
 - 台账：`~/workspace/macaujc/方法与战绩.md`，本技能的 `references/战绩.md` 与之同步
 - 网页：本仓根目录 `index.html`，GitHub Pages 地址 https://onlyno999.github.io/macaujc-onlyno999/ ，每天21:35跑完核对+预测后，用 `scripts/update_page.py` 重新生成并推送，自动更新预测、核对结果、成功率和下一期
+- 历史记录保存上限（用户定）：网页和战绩表最多保存10期，滚动，只留最近10期。计算用的全量历史（history.txt，缺期数/总频次要靠它）保留在本地不删，不计入这10期。
 
 ## 成功标准（用户定，不许改）
 预测的6个号，一个都没出现在当期开出的7个号里 = 成功；
