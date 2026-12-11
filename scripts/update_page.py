@@ -22,9 +22,9 @@ def parse_history(text):
     return d
 
 def parse_leader(path):
-    """从预测文件里取赛马头马名，如“赛马机制头马：N12_缺5期以上按频次”。"""
+    """从预测文件里取赛马第一名方案名，如“赛马机制第一名方案：N12_缺5期以上按频次”。"""
     text = path.read_text(encoding="utf-8", errors="replace")
-    m = re.search(r"赛马机制头马：([^，,]+)", text)
+    m = re.search(r"赛马机制第一名方案：([^，,]+)", text)
     return m.group(1).strip() if m else ""
 
 def parse_prediction(path):
@@ -39,7 +39,7 @@ def parse_prediction(path):
     return [int(x) for x in re.split(r"[、，, ]+", m.group(1).strip()) if x.strip().isdigit()]
 
 def parse_race(base):
-    """读赛马榜前20名，供网页展示；头马换人时这里会变。"""
+    """读赛马榜前20名，供网页展示；第一名方案换时这里会变。"""
     p = base / "赛马榜.md"
     if not p.exists():
         return [], ""
@@ -47,7 +47,7 @@ def parse_race(base):
     top = []
     leader_line = ""
     for ln in lines:
-        if ln.startswith("头马："):
+        if ln.startswith("第一名方案："):
             leader_line = ln.strip()
         m = re.match(r"\| (\d+) \| ([^|]+) \| (\d+/\d+ = [0-9.]+%) \| \[([0-9, ]+)\] \|", ln)
         if m:
@@ -92,13 +92,13 @@ def main():
     rate = f"{len(success)/len(checked)*100:.1f}%" if checked else "—"
     pending = [r for r in rows if r["result"] == "待开奖"]
     latest = pending[0] if pending else (rows[0] if rows else None)
-    # 赛马头马：取下一期预测文件里的头马名
+    # 赛马第一名方案：取下一期预测文件里的第一名方案名
     leader = ""
     if pending:
         p = base / f"{pending[0]['period']}_预测不可能出现6码.txt"
         if p.exists():
             leader = parse_leader(p)
-    # 赛马榜前20名：头马换人时这里会变
+    # 赛马榜前20名：第一名方案换时这里会变
     race_top, race_leader_line = parse_race(base)
     now = (datetime.now(timezone.utc) + timedelta(hours=8)).strftime("%Y-%m-%d %H:%M")
 
@@ -123,7 +123,7 @@ def main():
                       f"<td>{rate_str}</td><td><div class='balls-row'>{' '.join(ball(n) for n in pred)}</div></td></tr>")
     race_table = (f"<div class='table-wrap'><table><tr><th>名次</th><th style='text-align:left'>方案</th><th>全年成功率</th><th>下一期推荐6码</th></tr>"
                   f"{race_rows or '<tr><td colspan=4>暂无赛马榜</td></tr>'}</table></div>"
-                  f"<div class='note' style='margin-top:8px'>每开出一期，100个方案全部重新反推排名，头马换人时这张榜会变。</div>") if race_top else ""
+                  f"<div class='note' style='margin-top:8px'>每开出一期，100个方案全部重新反推排名，第一名方案换时这张榜会变。</div>") if race_top else ""
     next_html = ""
     if latest and latest["result"] == "待开奖":
         next_html = (f"<div class='next'><div class='next-label'>下一期 · {latest['period']}期（21:35开奖）</div>"
@@ -167,8 +167,8 @@ th{{background:#fafafa}} .balls-row{{display:flex;flex-wrap:nowrap;justify-conte
 {table}</table></div></div>
 <div class="card"><h2 style="font-size:17px;margin:0 0 8px">赛马榜 · 100个方案全年反推，前20名参赛</h2>
 {race_table}</div>
-<div class="card"><h2 style="font-size:17px;margin:0 0 8px">赛马机制 · 100个方案全年反推，头马出预测</h2>
-<div class="note">只用2026年历史（2026001期起），100个方案全年反推排名，前20名参赛，成功率最高的头马{('（' + leader + '）') if leader else ''}推荐下一期6码。20个方案各推各的号码，每天21:35开奖后重新排名，头马可能换人。单号下一期不出概率约85.7%，6号同时不出约37.5%。开奖是随机的，没有真正不可能的号，仅供娱乐参考，不涉及投注建议。每天21:35定时任务自动核对上一期、复盘、赛马、预测下一期并更新本页。</div></div>
+<div class="card"><h2 style="font-size:17px;margin:0 0 8px">赛马机制 · 100个方案全年反推，第一名方案出预测</h2>
+<div class="note">只用2026年历史（2026001期起），100个方案全年反推排名，前20名参赛，成功率最高的第一名方案{('（' + leader + '）') if leader else ''}推荐下一期6码。20个方案各推各的号码，每天21:35开奖后重新排名，第一名方案可能换。单号下一期不出概率约85.7%，6号同时不出约37.5%。开奖是随机的，没有真正不可能的号，仅供娱乐参考，不涉及投注建议。每天21:35定时任务自动核对上一期、复盘、赛马、预测下一期并更新本页。</div></div>
 <div class="foot">最后更新：{now}（北京时间）· Agent：onlyno999/macaujc-onlyno999</div>
 </body></html>
 """

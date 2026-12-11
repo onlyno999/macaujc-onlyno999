@@ -4,10 +4,10 @@
 - 不用什么100期窗口，直接全年：2026001到最近一期。
 - 100个方案（scripts/schemes100.py）全年反推排名，取前20名参赛；
   每天21:35跑一次：每个方案按截至上一期的数据各推6码，
-  全年反推成功率最高的方案（头马）就是下一期的正式预测。
-- 排名每天随新开奖滚动更新，头马可能换人；后台自动比拼。
+  全年反推成功率最高的方案（第一名方案）就是下一期的正式预测。
+- 排名每天随新开奖滚动更新，第一名方案可能换；后台自动比拼。
 用法：python3 race.py [--dir ~/workspace/macaujc] [--out ~/workspace/macaujc/赛马榜.md]
-输出：打印前20名榜单和头马预测；写赛马榜；写下一期预测文件。
+输出：打印前20名榜单和第一名方案预测；写赛马榜；写下一期预测文件。
 """
 import argparse, importlib.util
 from pathlib import Path
@@ -40,7 +40,7 @@ def main():
         rows.append((succ / (n - 50), succ, n - 50, name))
     rows.sort(reverse=True)
     top20 = rows[:20]
-    # 头马按截至最近一期的数据预测下一期
+    # 第一名方案按截至最近一期的数据预测下一期
     f = be.stats(data)
     leader = top20[0][3]
     leader_pred = sorted(mod.SCHEMES[leader](f))
@@ -49,8 +49,8 @@ def main():
     lines.append(f"# 赛马榜（2026年全年反推，2026001–{data[-1][0]}，共{n}期）")
     lines.append("")
     lines.append(f"反推范围：从第51期起共{top20[0][2]}期；100个方案参赛取前20名；成功 = 预测6码全都不在开出的7码里；随机理论成功率37.5%。")
-    lines.append(f"头马：{leader}，全年成功率 {top20[0][0]*100:.1f}%（{top20[0][1]}/{top20[0][2]}）")
-    lines.append(f"下一期 {nxt} 正式预测（头马推荐）：{leader_pred}")
+    lines.append(f"第一名方案：{leader}，全年成功率 {top20[0][0]*100:.1f}%（{top20[0][1]}/{top20[0][2]}）")
+    lines.append(f"下一期 {nxt} 正式预测（第一名方案推荐）：{leader_pred}")
     lines.append("")
     lines.append("| 名次 | 方案 | 全年成功率 | 下一期推荐6码 |")
     lines.append("|---|---|---|---|")
@@ -66,9 +66,9 @@ def main():
     pred_file = base / f"{nxt}_预测不可能出现6码.txt"
     pred_file.write_text(
         f"下一期：{nxt}（21:35开奖）\n"
-        f"预测不可能出现的6个号码（娱乐性，赛马机制头马：{leader}，2026全年反推成功率{top20[0][0]*100:.1f}%）："
+        f"预测不可能出现的6个号码（娱乐性，赛马机制第一名方案：{leader}，2026全年反推成功率{top20[0][0]*100:.1f}%）："
         + "、".join(f"{x:02d}" for x in leader_pred) + "\n\n"
-        f"依据：赛马机制——100个方案只用2026年历史全年反推排名，前20名参赛，头马 {leader} 全年 {top20[0][1]}/{top20[0][2]} 成功。\n"
+        f"依据：赛马机制——100个方案只用2026年历史全年反推排名，前20名参赛，第一名方案 {leader} 全年 {top20[0][1]}/{top20[0][2]} 成功。\n"
         f"前20名各方案的推荐见赛马榜：{args.out}\n\n"
         "概率参考（纯数学，非保证）：\n"
         "单号下一期不出现概率 42/49 ≈ 85.7%\n"
@@ -76,7 +76,7 @@ def main():
         "开奖是随机的，没有任何号码是真正“不可能出现”的，以上仅供娱乐参考。\n"
         f"待开奖后核对：{nxt}开奖号码 ____\n",
         encoding="utf-8")
-    print(f"头马：{leader}（{top20[0][0]*100:.1f}%），下一期{nxt}预测：{leader_pred}")
+    print(f"第一名方案：{leader}（{top20[0][0]*100:.1f}%），下一期{nxt}预测：{leader_pred}")
     print(f"赛马榜已写 {args.out}，预测文件已写 {pred_file}")
 
 if __name__ == "__main__":
