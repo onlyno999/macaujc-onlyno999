@@ -12,7 +12,7 @@
 - 本地历史：`~/workspace/macaujc/history.txt`（2026-12-11拉取时365期：2025345–2026344，共2555个球）
 - 预测文件：`~/workspace/macaujc/<期号>_预测不可能出现6码.txt`
 - 台账：`~/workspace/macaujc/方法与战绩.md`，本技能的 `references/战绩.md` 与之同步
-- 网页：本仓根目录 `index.html`，GitHub Pages 地址 https://onlyno999.github.io/macaujc-onlyno999/ ，每天21:35跑完核对+预测后，用 `scripts/update_page.py` 重新生成并推送，自动更新预测、核对结果、成功率和下一期
+- 网页：本仓根目录 `index.html`，GitHub Pages 地址 https://onlyno999.github.io/macaujc-onlyno999/ ，每天21:35跑完核对+预测后，用 `scripts/update_page.py` 重新生成并推送，自动更新预测、核对结果、成功率、下一期和赛马榜前20名（头马换人时榜单会变）
 - 历史记录保存上限（用户定）：网页和战绩表最多保存10期，滚动，只留最近10期。计算用的全量历史（history.txt，缺期数/总频次要靠它）保留在本地不删，不计入这10期。
 - 历史范围（用户2026-12-11定）：**只看2026年的历史（2026001期起，345期），2025年的21期（2025345–2025365）不参考**。缺期、频次、最大间隔一律只在2026年数据里算；`scripts/macaujc.py` 的 parse 已过滤期号 < 2026001 的记录；反推也只用2026年数据。
 
