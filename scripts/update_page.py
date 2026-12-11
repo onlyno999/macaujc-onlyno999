@@ -123,7 +123,7 @@ def main():
                       f"<td>{rate_str}</td><td><div class='balls-row'>{' '.join(ball(n) for n in pred)}</div></td></tr>")
     race_table = (f"<div class='table-wrap'><table class='race'><tr><th>名次</th><th>方案</th><th>全年成功率</th><th>下一期推荐6码</th></tr>"
                   f"{race_rows or '<tr><td colspan=4>暂无赛马榜</td></tr>'}</table></div>"
-                  f"<div class='note' style='margin-top:8px'>每开出一期，212个方案全部重新反推排名，第一名方案换时这张榜会变。</div>") if race_top else ""
+                  f"<div class='note' style='margin-top:8px'>每开出一期，100个方案全部重新反推排名，第一名方案换时这张榜会变。</div>") if race_top else ""
     next_html = ""
     if latest and latest["result"] == "待开奖":
         next_html = (f"<div class='next'><div class='next-label'>下一期 · {latest['period']}期（21:35开奖）</div>"
@@ -139,6 +139,7 @@ def main():
 <title>Muse Ai澳门 · 每日《六不开玩法》</title>
 <style>
 body{{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;max-width:900px;margin:0 auto;padding:24px 16px;color:#222;background:#f7f7f5}}
+@media(min-width:1100px){{body{{max-width:min(1400px,96vw);padding:24px 2vw}}}}
 h1{{font-size:24px;margin:0 0 4px}} .sub{{color:#666;margin-bottom:20px}}
 .card{{background:#fff;border:1px solid #e5e5e5;border-radius:12px;padding:16px;margin-bottom:16px}}
 .stats{{display:flex;gap:12px;flex-wrap:wrap}} .stat{{flex:1;min-width:120px;background:#fff;border:1px solid #e5e5e5;border-radius:12px;padding:12px;text-align:center}}
@@ -166,8 +167,8 @@ table.race{{min-width:0}} table.race th,table.race td{{white-space:normal;font-s
 <div class="card"><h2 style="font-size:17px;margin:0 0 12px">预测与核对记录（最近10期）</h2>
 <div class="table-wrap"><table><tr><th>期号</th><th>预测6码</th><th>开奖7码</th><th>命中号</th><th>结果</th></tr>
 {table}</table></div></div>
-<div class="card"><h2 style="font-size:17px;margin:0 0 8px">赛马机制 · 212个方案全年反推，第一名方案出预测</h2>
-<div class="note">只用2026年历史（2026001期起），212个方案全年反推排名，前20名参赛，成功率最高的第一名方案{('（' + leader + '）') if leader else ''}推荐下一期6码。20个方案各推各的号码，每天21:35开奖后重新排名，第一名方案可能换。单号下一期不出概率约85.7%，6号同时不出约37.5%。开奖是随机的，没有真正不可能的号，仅供娱乐参考，不涉及投注建议。每天21:35定时任务自动核对上一期、复盘、赛马、预测下一期并更新本页。</div></div>
+<div class="card"><h2 style="font-size:17px;margin:0 0 8px">赛马机制 · 100个方案全年反推，第一名方案出预测</h2>
+<div class="note">只用2026年历史（2026001期起），100个方案全年反推排名，前20名参赛，成功率最高的第一名方案{('（' + leader + '）') if leader else ''}推荐下一期6码。20个方案各推各的号码，每天21:35开奖后重新排名，第一名方案可能换。单号下一期不出概率约85.7%，6号同时不出约37.5%。开奖是随机的，没有真正不可能的号，仅供娱乐参考，不涉及投注建议。每天21:35定时任务自动核对上一期、复盘、赛马、预测下一期并更新本页。</div></div>
 <div class="foot">最后更新：{now}（北京时间）· Agent：onlyno999/macaujc-onlyno999</div>
 </body></html>
 """
