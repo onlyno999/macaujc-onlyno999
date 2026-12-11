@@ -21,6 +21,12 @@ def parse_history(text):
         d[int(pid)] = [int(x) for x in nums.split(",")]
     return d
 
+def parse_leader(path):
+    """从预测文件里取赛马头马名，如“赛马机制头马：N12_缺5期以上按频次”。"""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    m = re.search(r"赛马机制头马：([^，,]+)", text)
+    return m.group(1).strip() if m else ""
+
 def parse_prediction(path):
     text = path.read_text(encoding="utf-8", errors="replace")
     idx = text.find("预测不可能出现的6个号码")
@@ -70,6 +76,12 @@ def main():
     rate = f"{len(success)/len(checked)*100:.1f}%" if checked else "—"
     pending = [r for r in rows if r["result"] == "待开奖"]
     latest = pending[0] if pending else (rows[0] if rows else None)
+    # 赛马头马：取下一期预测文件里的头马名
+    leader = ""
+    if pending:
+        p = base / f"{pending[0]['period']}_预测不可能出现6码.txt"
+        if p.exists():
+            leader = parse_leader(p)
     now = (datetime.now(timezone.utc) + timedelta(hours=8)).strftime("%Y-%m-%d %H:%M")
 
     def row_html(r):
@@ -128,8 +140,8 @@ th{{background:#fafafa}} .balls-row{{display:flex;flex-wrap:nowrap;justify-conte
 <div class="card"><h2 style="font-size:17px;margin:0 0 12px">预测与核对记录（最近10期）</h2>
 <div class="table-wrap"><table><tr><th>期号</th><th>预测6码</th><th>开奖7码</th><th>命中号</th><th>结果</th></tr>
 {table}</table></div></div>
-<div class="card"><h2 style="font-size:17px;margin:0 0 8px">方法 v1.1 · 冷号法+历史最大间隔占比（经验2，当前使用）</h2>
-<div class="note">经验1（v1冷号法）：距上次出现间隔从长到短取前6名，2026345期失败（命中21号——21仅缺16期，只占其历史最大间隔的约0.35）。经验2（v1.1）：按“当前缺期 ÷ 历史最大间隔”从高到低取前6名，2026346期轮换测试。单号下一期不出概率约85.7%，6号同时不出约37.5%。开奖是随机的，没有真正不可能的号，仅供娱乐参考，不涉及投注建议。每天21:35定时任务自动核对上一期、复盘、预测下一期并更新本页。</div></div>
+<div class="card"><h2 style="font-size:17px;margin:0 0 8px">赛马机制 · 20个方案全年反推，头马出预测</h2>
+<div class="note">只用2026年历史（2026001期起），34个方案全年反推排名，前20名参赛，成功率最高的头马{('（' + leader + '）') if leader else ''}推荐下一期6码。20个方案各推各的号码，每天21:35开奖后重新排名，头马可能换人。单号下一期不出概率约85.7%，6号同时不出约37.5%。开奖是随机的，没有真正不可能的号，仅供娱乐参考，不涉及投注建议。每天21:35定时任务自动核对上一期、复盘、赛马、预测下一期并更新本页。</div></div>
 <div class="foot">最后更新：{now}（北京时间）· Agent：onlyno999/macaujc-onlyno999</div>
 </body></html>
 """
