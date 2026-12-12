@@ -9,7 +9,8 @@ from pathlib import Path
 
 rows = re.findall(r"(\d+): \[([0-9, ]+)\]", Path.home().joinpath("workspace/macaujc/history.txt").read_text())
 data = sorted([(int(i), [int(x) for x in s.split(",")]) for i, s in rows])
-assert len(data) == 366, len(data)
+# 历史每天追加一期，期数随天增长，不写死
+assert len(data) >= 366, len(data)
 N = len(data)
 
 def stats(prior):
