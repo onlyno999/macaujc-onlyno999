@@ -1,0 +1,506 @@
+{
+ "generation": 0,
+ "last_evolution_period": 2026346,
+ "slots": [
+  {
+   "slot": "S01",
+   "name": "S01_缺期最长",
+   "kind": "base"
+  },
+  {
+   "slot": "S02",
+   "name": "S02_缺期比率",
+   "kind": "base"
+  },
+  {
+   "slot": "S03",
+   "name": "S03_总频次最低",
+   "kind": "base"
+  },
+  {
+   "slot": "S04",
+   "name": "S04_缺期加频次",
+   "kind": "base"
+  },
+  {
+   "slot": "S05",
+   "name": "S05_近5期频次最低",
+   "kind": "base"
+  },
+  {
+   "slot": "S06",
+   "name": "S06_近10期频次最低",
+   "kind": "base"
+  },
+  {
+   "slot": "S07",
+   "name": "S07_近20期频次最低",
+   "kind": "base"
+  },
+  {
+   "slot": "S08",
+   "name": "S08_近30期频次最低",
+   "kind": "base"
+  },
+  {
+   "slot": "S09",
+   "name": "S09_近60期频次最低",
+   "kind": "base"
+  },
+  {
+   "slot": "S10",
+   "name": "S10_近100期频次最低",
+   "kind": "base"
+  },
+  {
+   "slot": "S11",
+   "name": "S11_间隔均值最长",
+   "kind": "base"
+  },
+  {
+   "slot": "S12",
+   "name": "S12_缺期超均值最多",
+   "kind": "base"
+  },
+  {
+   "slot": "S13",
+   "name": "S13_缺期除以均值最大",
+   "kind": "base"
+  },
+  {
+   "slot": "S14",
+   "name": "S14_缺期z分数最高",
+   "kind": "base"
+  },
+  {
+   "slot": "S15",
+   "name": "S15_距最大间隔最近",
+   "kind": "base"
+  },
+  {
+   "slot": "S16",
+   "name": "S16_尾数最久未出",
+   "kind": "base"
+  },
+  {
+   "slot": "S17",
+   "name": "S17_区间组频次最低",
+   "kind": "base"
+  },
+  {
+   "slot": "S18",
+   "name": "S18_奇偶各半缺期",
+   "kind": "base"
+  },
+  {
+   "slot": "S19",
+   "name": "S19_大小各半频次",
+   "kind": "base"
+  },
+  {
+   "slot": "S20",
+   "name": "S20_大小各半缺期",
+   "kind": "base"
+  },
+  {
+   "slot": "S21",
+   "name": "S21_缺3期以上按频次",
+   "kind": "base"
+  },
+  {
+   "slot": "S25",
+   "name": "S25_缺3期以上按缺期",
+   "kind": "base"
+  },
+  {
+   "slot": "S22",
+   "name": "S22_缺5期以上按频次",
+   "kind": "base"
+  },
+  {
+   "slot": "S26",
+   "name": "S26_缺5期以上按缺期",
+   "kind": "base"
+  },
+  {
+   "slot": "S23",
+   "name": "S23_缺8期以上按频次",
+   "kind": "base"
+  },
+  {
+   "slot": "S27",
+   "name": "S27_缺8期以上按缺期",
+   "kind": "base"
+  },
+  {
+   "slot": "S24",
+   "name": "S24_缺10期以上按频次",
+   "kind": "base"
+  },
+  {
+   "slot": "S28",
+   "name": "S28_缺10期以上按缺期",
+   "kind": "base"
+  },
+  {
+   "slot": "S29",
+   "name": "S29_3缺期加3低频",
+   "kind": "base"
+  },
+  {
+   "slot": "S30",
+   "name": "S30_3低近20加3长缺期",
+   "kind": "base"
+  },
+  {
+   "slot": "S31",
+   "name": "S31_3低频加3缺期",
+   "kind": "base"
+  },
+  {
+   "slot": "S32",
+   "name": "S32_3低近30加3长缺期",
+   "kind": "base"
+  },
+  {
+   "slot": "S33",
+   "name": "S33_3长均值加3低频",
+   "kind": "base"
+  },
+  {
+   "slot": "S34",
+   "name": "S34_3高比率加3低频",
+   "kind": "base"
+  },
+  {
+   "slot": "S35",
+   "name": "S35_加权缺1频0.5近20_1",
+   "kind": "base"
+  },
+  {
+   "slot": "S36",
+   "name": "S36_加权缺2频0.3近20_0",
+   "kind": "base"
+  },
+  {
+   "slot": "S37",
+   "name": "S37_加权缺1频0.5近20_0",
+   "kind": "base"
+  },
+  {
+   "slot": "S38",
+   "name": "S38_加权缺1频0近20_1",
+   "kind": "base"
+  },
+  {
+   "slot": "S39",
+   "name": "S39_加权缺2频0.5近20_1",
+   "kind": "base"
+  },
+  {
+   "slot": "S40",
+   "name": "S40_加权缺1频0.2近20_0.5",
+   "kind": "base"
+  },
+  {
+   "slot": "S41",
+   "name": "S41_加权缺1.5频0.4近20_0.5",
+   "kind": "base"
+  },
+  {
+   "slot": "S42",
+   "name": "S42_加权缺1频1近20_0",
+   "kind": "base"
+  },
+  {
+   "slot": "S43",
+   "name": "S43_加权缺3频0.5近20_1",
+   "kind": "base"
+  },
+  {
+   "slot": "S44",
+   "name": "S44_加权缺1频0.3近20_2",
+   "kind": "base"
+  },
+  {
+   "slot": "S45",
+   "name": "S45_加权缺2频0近20_1",
+   "kind": "base"
+  },
+  {
+   "slot": "S46",
+   "name": "S46_加权缺1频0近20_2",
+   "kind": "base"
+  },
+  {
+   "slot": "S47",
+   "name": "S47_加权缺加低频0.5近30_0.5",
+   "kind": "base"
+  },
+  {
+   "slot": "S48",
+   "name": "S48_加权缺加低频1近30_0.5",
+   "kind": "base"
+  },
+  {
+   "slot": "S49",
+   "name": "S49_加权缺加低频0.3近30_0.5",
+   "kind": "base"
+  },
+  {
+   "slot": "S50",
+   "name": "S50_加权缺加低频0.5近30_1",
+   "kind": "base"
+  },
+  {
+   "slot": "S51",
+   "name": "S51_加权缺加低频1近30_1",
+   "kind": "base"
+  },
+  {
+   "slot": "S52",
+   "name": "S52_加权缺加低频0.2近30_0.3",
+   "kind": "base"
+  },
+  {
+   "slot": "S53",
+   "name": "S53_加权缺加低频0.8近30_0.2",
+   "kind": "base"
+  },
+  {
+   "slot": "S54",
+   "name": "S54_加权缺加低频0.5近30_0",
+   "kind": "base"
+  },
+  {
+   "slot": "S55",
+   "name": "S55_加权比率10减近20_1",
+   "kind": "base"
+  },
+  {
+   "slot": "S56",
+   "name": "S56_加权比率5减近20_0.5",
+   "kind": "base"
+  },
+  {
+   "slot": "S57",
+   "name": "S57_加权比率10减近20_0.5",
+   "kind": "base"
+  },
+  {
+   "slot": "S58",
+   "name": "S58_加权均值比5减频次0.5",
+   "kind": "base"
+  },
+  {
+   "slot": "S59",
+   "name": "S59_加权均值比3减频次0.2",
+   "kind": "base"
+  },
+  {
+   "slot": "S60",
+   "name": "S60_加权均值比5减频次1",
+   "kind": "base"
+  },
+  {
+   "slot": "S61",
+   "name": "S61_缺期乘以低频",
+   "kind": "base"
+  },
+  {
+   "slot": "S62",
+   "name": "S62_缺期乘以比率",
+   "kind": "base"
+  },
+  {
+   "slot": "S63",
+   "name": "S63_缺8且近20为0按缺期",
+   "kind": "base"
+  },
+  {
+   "slot": "S64",
+   "name": "S64_缺5且近10为0按频次",
+   "kind": "base"
+  },
+  {
+   "slot": "S65",
+   "name": "S65_近30加近10双频次",
+   "kind": "base"
+  },
+  {
+   "slot": "S66",
+   "name": "S66_近20加近5双频次",
+   "kind": "base"
+  },
+  {
+   "slot": "S67",
+   "name": "S67_投票gap_freq_w20前10",
+   "kind": "base"
+  },
+  {
+   "slot": "S68",
+   "name": "S68_投票gap_ratio_freq_w20_w100_mean前10",
+   "kind": "base"
+  },
+  {
+   "slot": "S69",
+   "name": "S69_投票gap_ratio_freq_w20_w100_mean前6",
+   "kind": "base"
+  },
+  {
+   "slot": "S70",
+   "name": "S70_投票gap_freq前10",
+   "kind": "base"
+  },
+  {
+   "slot": "S71",
+   "name": "S71_投票gap_w20_w100前10",
+   "kind": "base"
+  },
+  {
+   "slot": "S72",
+   "name": "S72_投票freq_w20_w100前10",
+   "kind": "base"
+  },
+  {
+   "slot": "S73",
+   "name": "S73_投票gap_ratio_mean前10",
+   "kind": "base"
+  },
+  {
+   "slot": "S74",
+   "name": "S74_投票ratio_freq_mean前10",
+   "kind": "base"
+  },
+  {
+   "slot": "S75",
+   "name": "S75_投票gap_freq_w20_mean前8",
+   "kind": "base"
+  },
+  {
+   "slot": "S76",
+   "name": "S76_投票gap_freq_w20前6",
+   "kind": "base"
+  },
+  {
+   "slot": "S77",
+   "name": "S77_尾数加缺期",
+   "kind": "base"
+  },
+  {
+   "slot": "S78",
+   "name": "S78_区间组内按缺期",
+   "kind": "base"
+  },
+  {
+   "slot": "S79",
+   "name": "S79_区间组内按频次",
+   "kind": "base"
+  },
+  {
+   "slot": "S80",
+   "name": "S80_尾数各半缺期",
+   "kind": "base"
+  },
+  {
+   "slot": "S81",
+   "name": "S81_奇数低频加偶数缺期",
+   "kind": "base"
+  },
+  {
+   "slot": "S82",
+   "name": "S82_小号缺期加大号低频",
+   "kind": "base"
+  },
+  {
+   "slot": "S83",
+   "name": "S83_大号缺期加小号低频",
+   "kind": "base"
+  },
+  {
+   "slot": "S84",
+   "name": "S84_三区间各2缺期",
+   "kind": "base"
+  },
+  {
+   "slot": "S85",
+   "name": "S85_缺期减近5期1倍",
+   "kind": "base"
+  },
+  {
+   "slot": "S86",
+   "name": "S86_缺期减近10期1倍",
+   "kind": "base"
+  },
+  {
+   "slot": "S87",
+   "name": "S87_缺期减近20期1倍",
+   "kind": "base"
+  },
+  {
+   "slot": "S88",
+   "name": "S88_缺期减近30期1倍",
+   "kind": "base"
+  },
+  {
+   "slot": "S89",
+   "name": "S89_缺期减近60期1倍",
+   "kind": "base"
+  },
+  {
+   "slot": "S90",
+   "name": "S90_缺期减近100期1倍",
+   "kind": "base"
+  },
+  {
+   "slot": "S91",
+   "name": "S91_缺期减近20期2倍",
+   "kind": "base"
+  },
+  {
+   "slot": "S92",
+   "name": "S92_缺期减近30期2倍",
+   "kind": "base"
+  },
+  {
+   "slot": "S93",
+   "name": "S93_缺期加z分数",
+   "kind": "base"
+  },
+  {
+   "slot": "S94",
+   "name": "S94_比率加均值比",
+   "kind": "base"
+  },
+  {
+   "slot": "S95",
+   "name": "S95_低频加长均值",
+   "kind": "base"
+  },
+  {
+   "slot": "S96",
+   "name": "S96_缺期减总频次",
+   "kind": "base"
+  },
+  {
+   "slot": "S97",
+   "name": "S97_近100频次加缺期",
+   "kind": "base"
+  },
+  {
+   "slot": "S98",
+   "name": "S98_缺期平方加低频",
+   "kind": "base"
+  },
+  {
+   "slot": "S99",
+   "name": "S99_最大间隔减缺期再加频次",
+   "kind": "base"
+  },
+  {
+   "slot": "S100",
+   "name": "S100_均值减近20",
+   "kind": "base"
+  }
+ ]
+}

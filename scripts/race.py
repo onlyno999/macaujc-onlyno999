@@ -1,23 +1,166 @@
 #!/usr/bin/env python3
-"""赛马机制（用户2026-12-11定）：
+"""赛马机制（用户2026-12-11定，2026-12-12改定综合排名+淘汰进化）：
 - 只用2026年历史（2026001期起），2025年不参考。
-- 不用什么100期窗口，直接全年：2026001到最近一期。
-- 100个方案（scripts/schemes100.py）全年反推排名，取前20名参赛；
-  每天21:35跑一次：每个方案按截至上一期的数据各推6码，
-  全年反推成功率最高的方案（第一名方案）就是下一期的正式预测。
-- 排名每天随新开奖滚动更新，第一名方案可能换；后台自动比拼。
+- 100个方案（scripts/roster.json 名单，初始为 schemes100.py 的 S01–S100）
+  全年反推（从第51期起），综合排名 = 全年胜率×50% + 近70期胜率×30% + 近10期胜率×20%；
+  取前20名参赛，综合分最高的第一名方案就是下一期的正式预测。
+- 每10期一轮淘汰进化：综合排名末尾10个公式淘汰，换成前10名公式的变体
+  （权重/阈值微调），名单和进化记录保存下来（roster.json + references/进化记录.md），
+  这是自我净化、自我学习。变体公式同样拿全年历史反推排名。
+- 排名每天21:35随新开奖滚动更新，第一名方案可能换；后台自动比拼。
 用法：python3 race.py [--dir ~/workspace/macaujc] [--out ~/workspace/macaujc/赛马榜.md]
-输出：打印前20名榜单和第一名方案预测；写赛马榜；写下一期预测文件。
+输出：打印第一名方案预测；写赛马榜；写下一期预测文件；到期时执行淘汰进化。
 """
-import argparse, importlib.util
+import argparse, importlib.util, json, random, re
 from pathlib import Path
 
+HERE = Path(__file__).resolve().parent
+ROSTER_PATH = HERE / "roster.json"
+EVO_LOG = HERE.parent / "references" / "进化记录.md"
+C = list(range(1, 50))
+
 def load_schemes():
-    p = Path(__file__).resolve().parent / "schemes100.py"
+    p = HERE / "schemes100.py"
     spec = importlib.util.spec_from_file_location("schemes100", str(p))
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
     return m
+
+# ---------- 名单（roster） ----------
+def default_roster(mod, latest_period):
+    slots = []
+    for name in mod.SCHEMES:
+        slots.append({"slot": name.split("_")[0], "name": name, "kind": "base"})
+    return {"generation": 0, "last_evolution_period": latest_period, "slots": slots}
+
+def load_roster(mod, latest_period):
+    if ROSTER_PATH.exists():
+        return json.loads(ROSTER_PATH.read_text(encoding="utf-8"))
+    roster = default_roster(mod, latest_period)
+    save_roster(roster)
+    return roster
+
+def save_roster(roster):
+    ROSTER_PATH.write_text(json.dumps(roster, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+# ---------- 变体公式 ----------
+def variant_fn(entry, top6):
+    p = entry["params"]
+    if entry["template"] == "threshold":
+        k, m = p["k"], p["m"]
+        wk = f"w{m}"
+        return lambda f: (sorted([x for x in C if f[x]["gap"] >= k and f[x][wk] == 0],
+                                 key=lambda x: (f[x]["freq"], -f[x]["gap"]))
+                          + sorted([x for x in C if not (f[x]["gap"] >= k and f[x][wk] == 0)],
+                                   key=lambda x: f[x]["freq"]))[:6]
+    w = p  # weighted: gap/lowfreq/w30/w10/ratio
+    return lambda f: top6(C, lambda x: (-(w["gap"] * f[x]["gap"] + w["lowfreq"] * (60 - f[x]["freq"])
+                                           - w["w30"] * f[x]["w30"] - w["w10"] * f[x]["w10"]
+                                           + w["ratio"] * f[x]["ratio"]), f[x]["freq"]))
+
+def build_schemes(mod, roster):
+    """返回 [(slot, name, fn)]，顺序与名单一致。"""
+    out = []
+    for e in roster["slots"]:
+        if e["kind"] == "base":
+            out.append((e["slot"], e["name"], mod.SCHEMES[e["name"]]))
+        else:
+            out.append((e["slot"], e["name"], variant_fn(e, mod.BE.top6)))
+    return out
+
+def seed_params(parent_name):
+    """按父公式家族给变体种子参数；阈值类父公式生阈值变体，其余生加权变体。"""
+    m = re.match(r"S(\d+)_缺(\d+)期以上", parent_name)
+    if m:
+        return "threshold", {"k": int(m.group(2)), "m": 10}
+    m = re.match(r"S(63|64)_缺(\d+)且近(\d+)为0", parent_name)
+    if m:
+        return "threshold", {"k": int(m.group(2)), "m": int(m.group(3))}
+    m = re.search(r"加权缺加低频([0-9.]+)近30_([0-9.]+)", parent_name)
+    if m:
+        return "weighted", {"gap": 1.0, "lowfreq": float(m.group(1)), "w30": float(m.group(2)), "w10": 0.0, "ratio": 0.0}
+    m = re.search(r"加权缺([0-9.]+)频([0-9.]+)近20_([0-9.]+)", parent_name)
+    if m:
+        return "weighted", {"gap": float(m.group(1)), "lowfreq": float(m.group(2)), "w30": float(m.group(3)), "w10": 0.0, "ratio": 0.0}
+    m = re.search(r"缺期减近(\d+)期([0-9.]+)倍", parent_name)
+    if m:
+        wk, a = int(m.group(1)), float(m.group(2))
+        return "weighted", {"gap": 1.0, "lowfreq": 0.3, "w30": a if wk >= 20 else 0.0,
+                            "w10": a if wk < 20 else 0.0, "ratio": 0.0}
+    return "weighted", {"gap": 1.0, "lowfreq": 0.8, "w30": 0.5, "w10": 0.0, "ratio": 0.0}
+
+def make_variant(slot, parent_name, gen, born_period, existing_keys):
+    rng = random.Random(f"{born_period}-{slot}-g{gen}")
+    template, seed = seed_params(parent_name)
+    for _ in range(50):
+        if template == "threshold":
+            k = max(2, min(12, seed["k"] + rng.choice([-2, -1, 0, 1, 2, 3])))
+            m = rng.choice([5, 10, 10, 20, 30])
+            params = {"k": k, "m": m}
+            desc = f"缺{k}且近{m}为0按频次"
+        else:
+            params = {}
+            for key, v in seed.items():
+                nv = v * rng.uniform(0.6, 1.6) if v else (rng.choice([0.0, 0.0, 0.2, 0.4]) if key in ("w10", "ratio") else 0.0)
+                params[key] = round(nv, 2)
+            desc = (f"加权缺{params['gap']}低频{params['lowfreq']}近30_{params['w30']}"
+                    + (f"近10_{params['w10']}" if params["w10"] else "")
+                    + (f"比率{params['ratio']}" if params["ratio"] else ""))
+        key = (template, tuple(sorted(params.items())))
+        if key not in existing_keys:
+            existing_keys.add(key)
+            break
+    return {"slot": slot, "name": f"{slot}_变体g{gen}_{desc}", "kind": "variant",
+            "template": template, "params": params, "parent": parent_name,
+            "gen": gen, "born": born_period}
+
+# ---------- 反推排名 ----------
+def backtest(schemes, data, feats):
+    """每方案逐期胜负；综合分 = 全年50% + 近70期30% + 近10期20%。"""
+    n = len(data)
+    total = n - 50
+    rows = []
+    for slot, name, fn in schemes:
+        wins = [1 if all(x not in data[idx][1] for x in fn(feats[idx - 50])) else 0
+                for idx in range(50, n)]
+        full = sum(wins) / total
+        w70 = sum(wins[-70:]) / min(70, total)
+        w10 = sum(wins[-10:]) / min(10, total)
+        comp = 0.5 * full + 0.3 * w70 + 0.2 * w10
+        rows.append({"slot": slot, "name": name, "fn": fn, "comp": comp,
+                     "full": full, "full_succ": sum(wins), "total": total,
+                     "w70": w70, "w70_succ": sum(wins[-70:]),
+                     "w10": w10, "w10_succ": sum(wins[-10:])})
+    rows.sort(key=lambda r: (-r["comp"], -r["full"], -r["w70"], -r["w10"],
+                             int(r["slot"][1:])))
+    return rows
+
+def evolve(roster, rows, latest_period):
+    """末尾10个淘汰，换成前10名公式的变体；返回进化记录行。"""
+    gen = roster["generation"] + 1
+    parents = rows[:10]
+    losers = rows[-10:][::-1]  # 最差的先配最好的父公式
+    existing = {(e["template"], tuple(sorted(e["params"].items())))
+                for e in roster["slots"] if e["kind"] == "variant"}
+    by_slot = {e["slot"]: e for e in roster["slots"]}
+    log = [f"## 第{gen}代进化（{latest_period}期开奖后）", ""]
+    for loser, parent in zip(losers, parents):
+        var = make_variant(loser["slot"], parent["name"], gen, latest_period + 1, existing)
+        by_slot[loser["slot"]] = var
+        log.append(f"- 淘汰 {loser['name']}（综合{loser['comp']*100:.1f}%，全年{loser['full_succ']}/{loser['total']}，"
+                   f"近70期{loser['w70_succ']}/70，近10期{loser['w10_succ']}/10）"
+                   f"→ 新公式 {var['name']}（父公式 {parent['name']}）")
+    roster["slots"] = [by_slot[e["slot"]] for e in roster["slots"]]
+    roster["generation"] = gen
+    roster["last_evolution_period"] = latest_period
+    save_roster(roster)
+    EVO_LOG.parent.mkdir(parents=True, exist_ok=True)
+    if not EVO_LOG.exists():
+        EVO_LOG.write_text("# 进化记录\n\n每10期一轮：综合排名末尾10个公式淘汰，换成前10名公式的变体（用户2026-12-12改定）。\n\n",
+                           encoding="utf-8")
+    with EVO_LOG.open("a", encoding="utf-8") as fh:
+        fh.write("\n".join(log) + "\n\n")
+    return log
 
 def main():
     ap = argparse.ArgumentParser()
@@ -28,47 +171,58 @@ def main():
     be = mod.BE
     data = [d for d in be.data if d[0] >= 2026001]  # 只看2026年
     n = len(data)
-    # 特征预热一次，100个方案共用（快）
-    feats = [be.stats(data[:idx]) for idx in range(50, n)]
-    rows = []
-    for name, fn in mod.SCHEMES.items():
-        succ = 0
-        for j, idx in enumerate(range(50, n)):
-            pred = fn(feats[j])
-            if all(x not in data[idx][1] for x in pred):
-                succ += 1
-        rows.append((succ / (n - 50), succ, n - 50, name))
-    rows.sort(reverse=True)
+    latest = data[-1][0]
+    roster = load_roster(mod, latest)
+    feats = [be.stats(data[:idx]) for idx in range(50, n)]  # 特征预热一次，100个方案共用
+    rows = backtest(build_schemes(mod, roster), data, feats)
+    evo_note = ""
+    if latest - roster["last_evolution_period"] >= 10:
+        log = evolve(roster, rows, latest)
+        evo_note = f"本期执行第{roster['generation']}代淘汰进化（末尾10个公式已换成前10名变体，记录见 references/进化记录.md）。"
+        rows = backtest(build_schemes(mod, roster), data, feats)  # 新名单重新排名
+        print("\n".join(log))
     top20 = rows[:20]
-    # 第一名方案按截至最近一期的数据预测下一期
+    leader = rows[0]
     f = be.stats(data)
-    leader = top20[0][3]
-    leader_pred = sorted(mod.SCHEMES[leader](f))
-    nxt = data[-1][0] + 1
+    leader_pred = sorted(leader["fn"](f))
+    nxt = latest + 1
+    next_evo = roster["last_evolution_period"] + 10
     lines = []
-    lines.append(f"# 赛马榜（2026年全年反推，2026001–{data[-1][0]}，共{n}期）")
+    lines.append(f"# 赛马榜（2026年反推综合排名，2026001–{latest}，共{n}期）")
     lines.append("")
-    lines.append(f"反推范围：从第51期起共{top20[0][2]}期；100个方案参赛取前20名；成功 = 预测6码全都不在开出的7码里；随机理论成功率37.5%。")
-    lines.append(f"第一名方案：{leader}，全年成功率 {top20[0][0]*100:.1f}%（{top20[0][1]}/{top20[0][2]}）")
+    lines.append(f"反推范围：从第51期起共{leader['total']}期；100个方案参赛取前20名；成功 = 预测6码全都不在开出的7码里；随机理论成功率37.5%。")
+    lines.append(f"综合排名 = 全年胜率×50% + 近70期胜率×30% + 近10期胜率×20%（用户2026-12-12改定）；"
+                 f"每10期淘汰末尾10个公式、换成前10名公式的变体，当前第{roster['generation']}代，"
+                 f"上次进化在{roster['last_evolution_period']}期开奖后，下次进化在{next_evo}期开奖后。")
+    if evo_note:
+        lines.append(evo_note)
+    lines.append(f"第一名方案：{leader['name']}，综合分 {leader['comp']*100:.1f}%"
+                 f"（全年{leader['full_succ']}/{leader['total']}={leader['full']*100:.1f}%，"
+                 f"近70期{leader['w70_succ']}/70={leader['w70']*100:.1f}%，近10期{leader['w10_succ']}/10={leader['w10']*100:.0f}%）")
     lines.append(f"下一期 {nxt} 正式预测（第一名方案推荐）：{leader_pred}")
     lines.append("")
-    lines.append("| 名次 | 方案 | 全年成功率 | 下一期推荐6码 |")
-    lines.append("|---|---|---|---|")
-    for i, (r, s, t, name) in enumerate(top20, 1):
-        pred = sorted(mod.SCHEMES[name](f))
-        lines.append(f"| {i} | {name} | {s}/{t} = {r*100:.1f}% | {pred} |")
+    lines.append("| 名次 | 方案 | 综合分 | 全年 | 近70期 | 近10期 | 下一期推荐6码 |")
+    lines.append("|---|---|---|---|---|---|---|")
+    for i, r in enumerate(top20, 1):
+        pred = sorted(r["fn"](f))
+        lines.append(f"| {i} | {r['name']} | {r['comp']*100:.1f}% | {r['full_succ']}/{r['total']} = {r['full']*100:.1f}% "
+                     f"| {r['w70_succ']}/70 = {r['w70']*100:.1f}% | {r['w10_succ']}/10 = {r['w10']*100:.0f}% | {pred} |")
     lines.append("")
     lines.append("第21–100名（未进前20）：")
-    for r, s, t, name in rows[20:]:
-        lines.append(f"- {name}：{s}/{t} = {r*100:.1f}%")
+    for r in rows[20:]:
+        lines.append(f"- {r['name']}：综合{r['comp']*100:.1f}%（全年{r['full_succ']}/{r['total']}={r['full']*100:.1f}%，"
+                     f"近70期{r['w70_succ']}/70，近10期{r['w10_succ']}/10）")
     Path(args.out).write_text("\n".join(lines) + "\n", encoding="utf-8")
     base = Path(args.dir)
     pred_file = base / f"{nxt}_预测不可能出现6码.txt"
     pred_file.write_text(
         f"下一期：{nxt}（21:35开奖）\n"
-        f"预测不可能出现的6个号码（娱乐性，赛马机制第一名方案：{leader}，2026全年反推成功率{top20[0][0]*100:.1f}%）："
+        f"预测不可能出现的6个号码（娱乐性，赛马机制第一名方案：{leader['name']}，综合分{leader['comp']*100:.1f}%）："
         + "、".join(f"{x:02d}" for x in leader_pred) + "\n\n"
-        f"依据：赛马机制——100个方案只用2026年历史全年反推排名，前20名参赛，第一名方案 {leader} 全年 {top20[0][1]}/{top20[0][2]} 成功。\n"
+        f"依据：赛马机制——100个方案只用2026年历史反推，综合排名=全年胜率×50%+近70期×30%+近10期×20%，"
+        f"前20名参赛，第一名方案 {leader['name']} 全年{leader['full_succ']}/{leader['total']}、"
+        f"近70期{leader['w70_succ']}/70、近10期{leader['w10_succ']}/10 成功。"
+        f"每10期淘汰末尾10个公式，换成前10名公式的变体（当前第{roster['generation']}代）。\n"
         f"前20名各方案的推荐见赛马榜：{args.out}\n\n"
         "概率参考（纯数学，非保证）：\n"
         "单号下一期不出现概率 42/49 ≈ 85.7%\n"
@@ -76,7 +230,9 @@ def main():
         "开奖是随机的，没有任何号码是真正“不可能出现”的，以上仅供娱乐参考。\n"
         f"待开奖后核对：{nxt}开奖号码 ____\n",
         encoding="utf-8")
-    print(f"第一名方案：{leader}（{top20[0][0]*100:.1f}%），下一期{nxt}预测：{leader_pred}")
+    print(f"第一名方案：{leader['name']}（综合{leader['comp']*100:.1f}%），下一期{nxt}预测：{leader_pred}")
+    if evo_note:
+        print(evo_note)
     print(f"赛马榜已写 {args.out}，预测文件已写 {pred_file}")
 
 if __name__ == "__main__":
