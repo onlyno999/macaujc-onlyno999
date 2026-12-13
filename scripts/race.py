@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""赛马机制（用户2026-12-11定，2026-12-12改定综合排名+淘汰进化）：
+"""赛马机制（用户2026-12-11定，2026-12-12改定综合排名+淘汰进化，2026-12-13改定成功池选方案）：
 - 只用2026年历史（2026001期起），2025年不参考。
 - 100个方案（scripts/roster.json 名单，初始为 schemes100.py 的 S01–S100）
   全年反推（从第51期起），综合排名 = 全年胜率×50% + 近70期胜率×30% + 近10期胜率×20%；
-  取前20名参赛，综合分最高的第一名方案就是下一期的正式预测。
+  取前20名参赛。正式预测方案的选法（用户2026-12-13定）：先筛出上一期成功的方案
+  （推的6个号全都没开出来），在成功的里面挑综合排名最高的出下一期预测；
+  上一期一个成功的都没有时，退回综合第一名。
 - 每10期一轮淘汰进化：综合排名末尾10个公式淘汰，换成前10名公式的变体
   （权重/阈值微调），名单和进化记录保存下来（roster.json + references/进化记录.md），
   这是自我净化、自我学习。变体公式同样拿全年历史反推排名。
@@ -130,7 +132,8 @@ def backtest(schemes, data, feats):
         rows.append({"slot": slot, "name": name, "fn": fn, "comp": comp,
                      "full": full, "full_succ": sum(wins), "total": total,
                      "w70": w70, "w70_succ": sum(wins[-70:]),
-                     "w10": w10, "w10_succ": sum(wins[-10:])})
+                     "w10": w10, "w10_succ": sum(wins[-10:]),
+                     "last_win": wins[-1]})
     rows.sort(key=lambda r: (-r["comp"], -r["full"], -r["w70"], -r["w10"],
                              int(r["slot"][1:])))
     return rows
@@ -182,7 +185,11 @@ def main():
         rows = backtest(build_schemes(mod, roster), data, feats)  # 新名单重新排名
         print("\n".join(log))
     top20 = rows[:20]
-    leader = rows[0]
+    # 正式预测方案（用户2026-12-13定）：上一期成功的方案里挑综合排名最高的；
+    # 上一期一个成功的都没有时，退回综合第一名。
+    pool = [r for r in rows if r["last_win"] == 1]
+    leader = pool[0] if pool else rows[0]
+    leader_rank = rows.index(leader) + 1
     f = be.stats(data)
     leader_pred = sorted(leader["fn"](f))
     nxt = latest + 1
@@ -192,21 +199,25 @@ def main():
     lines.append("")
     lines.append(f"反推范围：从第51期起共{leader['total']}期；100个方案参赛取前20名；成功 = 预测6码全都不在开出的7码里；随机理论成功率37.5%。")
     lines.append(f"综合排名 = 全年胜率×50% + 近70期胜率×30% + 近10期胜率×20%（用户2026-12-12改定）；"
+                 f"正式预测方案从上一期成功的方案里挑综合排名最高的（用户2026-12-13定），上一期无成功方案时退回综合第一名；"
                  f"每10期淘汰末尾10个公式、换成前10名公式的变体，当前第{roster['generation']}代，"
                  f"上次进化在{roster['last_evolution_period']}期开奖后，下次进化在{next_evo}期开奖后。")
     if evo_note:
         lines.append(evo_note)
-    lines.append(f"第一名方案：{leader['name']}，综合分 {leader['comp']*100:.1f}%"
+    pick_note = (f"上一期成功的{len(pool)}个方案中综合排名最高（第{leader_rank}名）" if pool
+                 else "上一期无成功方案，退回综合第一名")
+    lines.append(f"正式预测方案：{leader['name']}（{pick_note}），综合分 {leader['comp']*100:.1f}%"
                  f"（全年{leader['full_succ']}/{leader['total']}={leader['full']*100:.1f}%，"
                  f"近70期{leader['w70_succ']}/70={leader['w70']*100:.1f}%，近10期{leader['w10_succ']}/10={leader['w10']*100:.0f}%）")
-    lines.append(f"下一期 {nxt} 正式预测（第一名方案推荐）：{leader_pred}")
+    lines.append(f"下一期 {nxt} 正式预测（正式预测方案推荐）：{leader_pred}")
     lines.append("")
-    lines.append("| 名次 | 方案 | 综合分 | 全年 | 近70期 | 近10期 | 下一期推荐6码 |")
-    lines.append("|---|---|---|---|---|---|---|")
+    lines.append("| 名次 | 方案 | 综合分 | 全年 | 近70期 | 近10期 | 上一期 | 下一期推荐6码 |")
+    lines.append("|---|---|---|---|---|---|---|---|")
     for i, r in enumerate(top20, 1):
         pred = sorted(r["fn"](f))
         lines.append(f"| {i} | {r['name']} | {r['comp']*100:.1f}% | {r['full_succ']}/{r['total']} = {r['full']*100:.1f}% "
-                     f"| {r['w70_succ']}/70 = {r['w70']*100:.1f}% | {r['w10_succ']}/10 = {r['w10']*100:.0f}% | {pred} |")
+                     f"| {r['w70_succ']}/70 = {r['w70']*100:.1f}% | {r['w10_succ']}/10 = {r['w10']*100:.0f}% "
+                     f"| {'成功' if r['last_win'] else '失败'} | {pred} |")
     lines.append("")
     lines.append("第21–100名（未进前20）：")
     for r in rows[20:]:
@@ -220,7 +231,8 @@ def main():
         f"预测不可能出现的6个号码（娱乐性，赛马机制第一名方案：{leader['name']}，综合分{leader['comp']*100:.1f}%）："
         + "、".join(f"{x:02d}" for x in leader_pred) + "\n\n"
         f"依据：赛马机制——100个方案只用2026年历史反推，综合排名=全年胜率×50%+近70期×30%+近10期×20%，"
-        f"前20名参赛，第一名方案 {leader['name']} 全年{leader['full_succ']}/{leader['total']}、"
+        f"前20名参赛；正式预测方案从上一期成功的方案里挑综合排名最高的（上一期无成功方案时退回综合第一名），"
+        f"本期选出 {leader['name']}（{pick_note}），全年{leader['full_succ']}/{leader['total']}、"
         f"近70期{leader['w70_succ']}/70、近10期{leader['w10_succ']}/10 成功。"
         f"每10期淘汰末尾10个公式，换成前10名公式的变体（当前第{roster['generation']}代）。\n"
         f"前20名各方案的推荐见赛马榜：{args.out}\n\n"
@@ -230,7 +242,7 @@ def main():
         "开奖是随机的，没有任何号码是真正“不可能出现”的，以上仅供娱乐参考。\n"
         f"待开奖后核对：{nxt}开奖号码 ____\n",
         encoding="utf-8")
-    print(f"第一名方案：{leader['name']}（综合{leader['comp']*100:.1f}%），下一期{nxt}预测：{leader_pred}")
+    print(f"正式预测方案：{leader['name']}（{pick_note}，综合{leader['comp']*100:.1f}%），下一期{nxt}预测：{leader_pred}")
     if evo_note:
         print(evo_note)
     print(f"赛马榜已写 {args.out}，预测文件已写 {pred_file}")
