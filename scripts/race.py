@@ -5,8 +5,9 @@
   全年反推（从第51期起），综合排名 = 全年胜率×50% + 近70期胜率×30% + 近10期胜率×20%；
   取前20名参赛。正式预测方案的选法（用户2026-12-15定）：推荐同一组号码的方案
   直接排除重复、只留连败最长的一个代表（并列留综合排名最高的）；在去重后的
-  方案里挑当前连续失败期数（连败）最多的（并列挑综合排名最高的），锁定连用，
-  直到它成功一次为止才重新挑下一个最大连败的。锁定状态存 roster.json 的 lock 字段。
+  方案里挑当前连续失败期数（连败）最多的（并列挑综合排名最高的），只连续跑3期：
+  3期内成功就换下一个最大连败的，跑满3期还是失败就排除掉这个方案（永不复用，
+  名单存 roster.json 的 excluded），锁定第2个最大连败的。锁定存 roster.json 的 lock。
 - 每10期一轮淘汰进化：综合排名末尾10个公式淘汰，换成前10名公式的变体
   （权重/阈值微调），名单和进化记录保存下来（roster.json + references/进化记录.md），
   这是自我净化、自我学习。变体公式同样拿全年历史反推排名。
@@ -198,30 +199,42 @@ def main():
         r["next_pred"] = tuple(sorted(r["fn"](f)))
     # 正式预测方案（用户2026-12-15定）：推荐同一组号码的方案排除重复、只留连败
     # 最长的代表（并列留综合排名最高的）；去重后挑当前连败期数最多的（并列挑
-    # 综合排名最高的），锁定连用直到成功一次为止，才重新挑。锁定存 roster.json。
+    # 综合排名最高的），只连续跑3期：3期内成功就换下一个，跑满3期还是失败就
+    # 排除掉这个方案（永不复用，名单存 roster.json 的 excluded），锁定第2个
+    # 最大连败的。锁定状态存 roster.json 的 lock。
+    excluded = roster.setdefault("excluded", [])
     groups = {}
     for r in rows:
+        if r["name"] in excluded:
+            continue
         groups.setdefault(r["next_pred"], []).append(r)
     reps = [max(g, key=lambda r: (r["lose_streak"], r["comp"])) for g in groups.values()]
     by_name = {r["name"]: r for r in rows}
     lock = roster.get("lock")
     leader = None
     pick_note = ""
-    if lock and lock.get("name") in by_name:
+    if lock and lock.get("name") in by_name and lock["name"] not in excluded:
         locked = by_name[lock["name"]]
+        runs = latest - lock["since"] + 1  # 已跑期数（since 为首跑期号）
         if lock["since"] > latest:
             leader = locked  # 已锁定、尚未开跑（同日重跑不换）
-            pick_note = f"最大连败锁定连用中（自{lock['since']}期起，已连败{locked['lose_streak']}期，成功一次才换）"
-        elif locked["last_win"] == 0:
-            leader = locked  # 上一期仍失败，继续锁定
-            pick_note = f"最大连败锁定连用中（自{lock['since']}期起，已连败{locked['lose_streak']}期，成功一次才换）"
-        # 上一期成功了：解锁，下面重新挑
+            pick_note = f"最大连败锁定中（自{lock['since']}期起连跑3期，已连败{locked['lose_streak']}期）"
+        elif locked["last_win"] == 1:
+            pass  # 成功了：解锁，下面重新挑
+        elif runs >= 3:
+            excluded.append(lock["name"])  # 跑满3期还是失败：排除，永不复用
+            save_roster(roster)
+            print(f"排除方案：{lock['name']}（锁定跑满3期仍失败，永不复用；累计排除{len(excluded)}个）")
+        else:
+            leader = locked  # 还没跑满3期，继续锁定
+            pick_note = (f"最大连败锁定连用中（自{lock['since']}期起，已跑{runs}期、"
+                         f"连败{locked['lose_streak']}期，最多跑3期）")
     if leader is None:
         leader = max(reps, key=lambda r: (r["lose_streak"], -rows.index(r)))
         roster["lock"] = {"slot": leader["slot"], "name": leader["name"], "since": nxt}
         save_roster(roster)
         pick_note = (f"去重后{len(reps)}组方案中连败{leader['lose_streak']}期为当前最大，"
-                     f"锁定连用直到成功一次为止")
+                     f"锁定连跑3期，成功就换、3期全败就排除")
     leader_rank = rows.index(leader) + 1
     leader_pred = list(leader["next_pred"])
     next_evo = roster["last_evolution_period"] + 10
@@ -231,7 +244,7 @@ def main():
     lines.append(f"反推范围：从第51期起共{leader['total']}期；100个方案参赛取前20名；成功 = 预测6码全都不在开出的7码里；随机理论成功率37.5%。")
     lines.append(f"综合排名 = 全年胜率×50% + 近70期胜率×30% + 近10期胜率×20%（用户2026-12-12改定）；"
                  f"正式预测方案选法（用户2026-12-15定）：推荐同一组号码的方案排除重复、只留连败最长的代表，"
-                 f"去重后挑当前连败期数最多的（并列挑综合排名最高的），锁定连用直到成功一次为止才重新挑；"
+                 f"去重后挑当前连败期数最多的（并列挑综合排名最高的），只连续跑3期：成功就换、跑满3期全败就排除该方案（永不复用）锁定第2个最大连败的；"
                  f"每10期淘汰末尾10个公式、换成前10名公式的变体，当前第{roster['generation']}代，"
                  f"上次进化在{roster['last_evolution_period']}期开奖后，下次进化在{next_evo}期开奖后。")
     if evo_note:
@@ -262,7 +275,7 @@ def main():
         + "、".join(f"{x:02d}" for x in leader_pred) + "\n\n"
         f"依据：赛马机制——100个方案只用2026年历史反推，综合排名=全年胜率×50%+近70期×30%+近10期×20%，"
         f"前20名参赛；正式预测方案选法：推荐同一组号码的方案排除重复、只留连败最长的代表，"
-        f"去重后挑当前连败期数最多的，锁定连用直到成功一次为止才重新挑，"
+        f"去重后挑当前连败期数最多的，只连续跑3期：成功就换、跑满3期全败就排除该方案（永不复用）锁定第2个最大连败的，"
         f"本期选出 {leader['name']}（{pick_note}），全年{leader['full_succ']}/{leader['total']}、"
         f"近70期{leader['w70_succ']}/70、近10期{leader['w10_succ']}/10 成功。"
         f"每10期淘汰末尾10个公式，换成前10名公式的变体（当前第{roster['generation']}代）。\n"
