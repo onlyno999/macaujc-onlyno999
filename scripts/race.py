@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""赛马机制（用户2026-12-15晚定：老100个S方案全部去掉，只用30种新算法）：
+"""神经网络算法机制（用户2026-12-15晚定：完全推倒现有任何算法，神经网络为核心主力）：
 - 只用2026年历史（2026001期起），2025年不参考。
-- 方案池只有30种新算法（44种开创后按综合分保留30种）（scripts/new_algos.py），全年反推（从第51期起），
+- 方案池只有30种新算法（44种新原理开创后按综合分保留30种，神经网络占10种）（scripts/new_algos.py），全年反推（从第51期起），
   综合排名 = 全年胜率×50% + 近70期胜率×30% + 近10期胜率×20%（用于并列裁决与榜单展示）。
 - 正式预测方案选法：整组6码一模一样的直接排除重复、只留连败最长代表（并列留综合排名最高的），
   去重后为正式方案池；每期挑连败次数最大的，只跑一期：失败连败归零往最后排
   （归零点存 roster.json 的 zeroed），下一期挑第2个最大连败的；成功了下一期同样重新挑。
   挑选记录存 roster.json 的 last_pick。roster.json 只存状态，不再存方案名单/进化。
-- schemes100.py 保留作历史，不再参与。
+- schemes100.py 与 new_algos_old.py 保留作历史，不再参与。神经网络每10期滚动重训。
 用法：python3 race.py [--dir ~/workspace/macaujc] [--out ~/workspace/macaujc/赛马榜.md]
 """
 import argparse, collections, importlib.util, json
@@ -41,6 +41,7 @@ def enrich(feat, prior):
     """给stats特征补新算法需要的键，只用prior历史。"""
     last = prior[-1][1] if prior else []
     feat["_last"] = list(last)
+    feat["_prior"] = [nums for _, nums in prior]
     feat["_period"] = (prior[-1][0] + 1) if prior else 0
     cooc = collections.Counter()
     for _, nums in prior:
@@ -97,11 +98,11 @@ def main():
     for r in rows:
         r["next_pred"] = tuple(sorted(r["fn"](f)))
     # 方案池变更重置状态（老S方案挑选作废）
-    if roster.get("pool") != "30":
+    if roster.get("pool") != "nn30":
         old = roster.get("last_pick")
         if old:
-            print(f"方案池改为30种新算法，老挑选 {old['name']}（{old['period']}期）作废，按新池重新挑选（开奖前变更）")
-        roster = {"pool": "30", "zeroed": {}}
+            print(f"方案池改为神经网络为主的新算法30种（完全推倒旧算法），老挑选 {old['name']}（{old['period']}期）作废，按新池重新挑选（开奖前变更）")
+        roster = {"pool": "nn30", "zeroed": {}}
     zeroed = roster.setdefault("zeroed", {})
     by_name = {r["name"]: r for r in rows}
     periods = [d[0] for d in data[50:]]
@@ -137,11 +138,11 @@ def main():
     lines = []
     lines.append(f"# 赛马榜（2026年反推综合排名，2026001–{latest}，共{n}期）")
     lines.append("")
-    lines.append(f"反推范围：从第51期起共{leader['total']}期；30种新算法参赛取前20名；成功 = 预测6码全都不在开出的7码里；随机理论成功率37.5%。")
+    lines.append(f"反推范围：从第51期起共{leader['total']}期；30种神经网络为主的新算法参赛取前20名；成功 = 预测6码全都不在开出的7码里；随机理论成功率37.5%。")
     lines.append("综合排名 = 全年胜率×50% + 近70期胜率×30% + 近10期胜率×20%；"
                  "正式预测方案选法（用户2026-12-15定）：整组6码一模一样的直接排除、只留连败最长的代表，"
                  "去重后为正式方案池，每期挑当前连败期数最多的（并列挑综合排名最高的），只跑一期："
-                 "失败连败归零往最后排，下一期挑第2个最大连败的。老100个S方案已全部去掉，只用30种新算法。")
+                 "失败连败归零往最后排，下一期挑第2个最大连败的。老100方案与A01-A44已全部作废，只用神经网络为主的新算法30种。")
     lines.append(f"正式预测方案：{leader['name']}（{pick_note}；综合排名第{leader_rank}名），综合分 {leader['comp']*100:.1f}%"
                  f"（全年{leader['full_succ']}/{leader['total']}={leader['full']*100:.1f}%，"
                  f"近70期{leader['w70_succ']}/70={leader['w70']*100:.1f}%，近10期{leader['w10_succ']}/10={leader['w10']*100:.0f}%）")
@@ -164,12 +165,12 @@ def main():
         f"下一期：{nxt}（21:35开奖）\n"
         f"预测不可能出现的6个号码（娱乐性，赛马机制第一名方案：{leader['name']}，综合分{leader['comp']*100:.1f}%）："
         + "、".join(f"{x:02d}" for x in leader_pred) + "\n\n"
-        f"依据：赛马机制——30种新算法只用2026年历史反推，综合排名=全年胜率×50%+近70期×30%+近10期×20%，"
+        f"依据：赛马机制——30种神经网络为主的新算法只用2026年历史反推，综合排名=全年胜率×50%+近70期×30%+近10期×20%，"
         f"前20名参赛；正式预测方案选法：整组6码一模一样的直接排除、只留连败最长的代表，"
         f"去重后为正式方案池，每期挑当前连败期数最多的，只跑一期：失败连败归零往最后排，下一期挑第2个最大连败的，"
         f"本期选出 {leader['name']}（{pick_note}），全年{leader['full_succ']}/{leader['total']}、"
         f"近70期{leader['w70_succ']}/70、近10期{leader['w10_succ']}/10 成功。"
-        f"老100个S方案已全部去掉，只用30种新算法。\n"
+        f"老100方案与A01-A44已全部作废，只用神经网络为主的新算法30种。\n"
         f"前20名各方案的推荐见赛马榜：{args.out}\n\n"
         "概率参考（纯数学，非保证）：\n"
         "单号下一期不出现概率 42/49 ≈ 85.7%\n"

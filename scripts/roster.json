@@ -1,9 +1,9 @@
 {
- "pool": "30",
+ "pool": "nn30",
  "zeroed": {},
  "last_pick": {
-  "slot": "A17",
-  "name": "A17_生日号规避",
+  "slot": "B19",
+  "name": "B19_遗传进化",
   "period": 2026350
  }
 }
