@@ -503,9 +503,10 @@
    "kind": "base"
   }
  ],
- "lock": {
+ "zeroed": {},
+ "last_pick": {
   "slot": "S84",
   "name": "S84_三区间各2缺期",
-  "since": 2026350
+  "period": 2026350
  }
 }
