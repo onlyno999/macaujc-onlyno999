@@ -8,7 +8,10 @@
   方案里挑当前连续失败期数（连败）最多的（并列挑综合排名最高的），只跑一期：
   当期失败就把它的连败归零、往最后排（归零点存 roster.json 的 zeroed），下一期
   挑第2个最大连败的；成功了下一期同样重新挑最大连败的。挑选记录存 last_pick。
-- 每10期一轮淘汰进化：综合排名末尾10个公式淘汰，换成前10名公式的变体
+- 方案池共126个：原100个S方案 + 26种新算法A01-A26（scripts/new_algos.py，
+  用户2026-12-15晚亲令开创不同算法并入）；整组6码一模一样的直接排除不用
+  （去重只留连败最长代表）。新算法不参与淘汰进化。
+- 每10期一轮淘汰进化（只作用于原100个S槽位）：综合排名末尾10个公式淘汰，换成前10名公式的变体
   （权重/阈值微调），名单和进化记录保存下来（roster.json + references/进化记录.md），
   这是自我净化、自我学习。变体公式同样拿全年历史反推排名。
 - 排名每天21:35随新开奖滚动更新，第一名方案可能换；后台自动比拼。
@@ -61,6 +64,37 @@ def variant_fn(entry, top6):
     return lambda f: top6(C, lambda x: (-(w["gap"] * f[x]["gap"] + w["lowfreq"] * (60 - f[x]["freq"])
                                            - w["w30"] * f[x]["w30"] - w["w10"] * f[x]["w10"]
                                            + w["ratio"] * f[x]["ratio"]), f[x]["freq"]))
+
+def load_new_algos():
+    p = HERE / "new_algos.py"
+    spec = importlib.util.spec_from_file_location("new_algos", str(p))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m.NEW_ALGOS
+
+def enrich(feat, prior):
+    """给stats特征补新算法需要的键，只用prior历史：上期号/目标期号/共现/近3期/尾数频次。"""
+    import collections
+    last = prior[-1][1] if prior else []
+    feat["_last"] = list(last)
+    feat["_period"] = (prior[-1][0] + 1) if prior else 0
+    cooc = collections.Counter()
+    for _, nums in prior:
+        s = set(nums)
+        for y in last:
+            if y in s:
+                cooc.update(s)
+    feat["_cooc"] = {x: cooc[x] for x in C}
+    w3 = collections.Counter()
+    for _, nums in prior[-3:]:
+        w3.update(nums)
+    feat["_w3"] = {x: w3[x] for x in C}
+    tf = collections.Counter()
+    for _, nums in prior:
+        for x in nums:
+            tf[x % 10] += 1
+    feat["_tail_freq"] = {x: tf[x % 10] for x in C}
+    return feat
 
 def build_schemes(mod, roster):
     """返回 [(slot, name, fn)]，顺序与名单一致。"""
@@ -184,16 +218,18 @@ def main():
     n = len(data)
     latest = data[-1][0]
     roster = load_roster(mod, latest)
-    feats = [be.stats(data[:idx]) for idx in range(50, n)]  # 特征预热一次，100个方案共用
-    rows = backtest(build_schemes(mod, roster), data, feats)
+    feats = [enrich(be.stats(data[:idx]), data[:idx]) for idx in range(50, n)]  # 特征预热一次，126个方案共用
+    pool = build_schemes(mod, roster) + load_new_algos()  # 100个S方案 + 26种新算法
+    rows = backtest(pool, data, feats)
     evo_note = ""
     if latest - roster["last_evolution_period"] >= 10:
-        log = evolve(roster, rows, latest)
+        # 淘汰进化只作用于原100个S槽位，新算法A01-A26不参与
+        log = evolve(roster, [r for r in rows if r["slot"].startswith("S")], latest)
         evo_note = f"本期执行第{roster['generation']}代淘汰进化（末尾10个公式已换成前10名变体，记录见 references/进化记录.md）。"
-        rows = backtest(build_schemes(mod, roster), data, feats)  # 新名单重新排名
+        rows = backtest(build_schemes(mod, roster) + load_new_algos(), data, feats)  # 新名单重新排名
         print("\n".join(log))
     top20 = rows[:20]
-    f = be.stats(data)
+    f = enrich(be.stats(data), data)
     nxt = latest + 1
     for r in rows:
         r["next_pred"] = tuple(sorted(r["fn"](f)))
@@ -206,6 +242,11 @@ def main():
     by_name = {r["name"]: r for r in rows}
     periods = [d[0] for d in data[50:]]
     last_pick = roster.get("last_pick")
+    if roster.get("pool") != "126":  # 方案池刚变更：本期未开奖，按新池重挑，不归零旧挑选
+        if last_pick and last_pick["period"] > latest:
+            print(f"方案池变更为126个，{last_pick['period']}期按新池重新挑选（原挑选 {last_pick['name']} 作废，开奖前变更）")
+            last_pick = None
+        roster["pool"] = "126"
     leader = None
     pick_note = ""
     if last_pick and last_pick["period"] > latest and last_pick["name"] in by_name:
@@ -242,11 +283,11 @@ def main():
     lines = []
     lines.append(f"# 赛马榜（2026年反推综合排名，2026001–{latest}，共{n}期）")
     lines.append("")
-    lines.append(f"反推范围：从第51期起共{leader['total']}期；100个方案参赛取前20名；成功 = 预测6码全都不在开出的7码里；随机理论成功率37.5%。")
+    lines.append(f"反推范围：从第51期起共{leader['total']}期；126个方案（100个S方案+26种新算法）参赛取前20名；成功 = 预测6码全都不在开出的7码里；随机理论成功率37.5%。")
     lines.append(f"综合排名 = 全年胜率×50% + 近70期胜率×30% + 近10期胜率×20%（用户2026-12-12改定）；"
                  f"正式预测方案选法（用户2026-12-15定）：推荐同一组号码的方案排除重复、只留连败最长的代表，"
                  f"每期挑当前连败期数最多的（并列挑综合排名最高的），只跑一期：失败连败归零往最后排，下一期挑第2个最大连败的；"
-                 f"每10期淘汰末尾10个公式、换成前10名公式的变体，当前第{roster['generation']}代，"
+                 f"每10期淘汰末尾10个公式（只限原100个S槽位，新算法不参与进化）、换成前10名公式的变体，当前第{roster['generation']}代，"
                  f"上次进化在{roster['last_evolution_period']}期开奖后，下次进化在{next_evo}期开奖后。")
     if evo_note:
         lines.append(evo_note)
@@ -263,7 +304,7 @@ def main():
                      f"| {r['w70_succ']}/70 = {r['w70']*100:.1f}% | {r['w10_succ']}/10 = {r['w10']*100:.0f}% "
                      f"| {'成功' if r['last_win'] else '失败'} | {r['lose_streak']}期 | {pred} |")
     lines.append("")
-    lines.append("第21–100名（未进前20）：")
+    lines.append("第21–126名（未进前20）：")
     for r in rows[20:]:
         lines.append(f"- {r['name']}：综合{r['comp']*100:.1f}%（全年{r['full_succ']}/{r['total']}={r['full']*100:.1f}%，"
                      f"近70期{r['w70_succ']}/70，近10期{r['w10_succ']}/10）")
@@ -274,12 +315,12 @@ def main():
         f"下一期：{nxt}（21:35开奖）\n"
         f"预测不可能出现的6个号码（娱乐性，赛马机制第一名方案：{leader['name']}，综合分{leader['comp']*100:.1f}%）："
         + "、".join(f"{x:02d}" for x in leader_pred) + "\n\n"
-        f"依据：赛马机制——100个方案只用2026年历史反推，综合排名=全年胜率×50%+近70期×30%+近10期×20%，"
+        f"依据：赛马机制——126个方案（100个S方案+26种新算法）只用2026年历史反推，综合排名=全年胜率×50%+近70期×30%+近10期×20%，"
         f"前20名参赛；正式预测方案选法：推荐同一组号码的方案排除重复、只留连败最长的代表，"
         f"每期挑当前连败期数最多的，只跑一期：失败连败归零往最后排，下一期挑第2个最大连败的，"
         f"本期选出 {leader['name']}（{pick_note}），全年{leader['full_succ']}/{leader['total']}、"
         f"近70期{leader['w70_succ']}/70、近10期{leader['w10_succ']}/10 成功。"
-        f"每10期淘汰末尾10个公式，换成前10名公式的变体（当前第{roster['generation']}代）。\n"
+        f"每10期淘汰末尾10个公式（只限原100个S槽位，新算法不参与进化），换成前10名公式的变体（当前第{roster['generation']}代）。\n"
         f"前20名各方案的推荐见赛马榜：{args.out}\n\n"
         "概率参考（纯数学，非保证）：\n"
         "单号下一期不出现概率 42/49 ≈ 85.7%\n"
