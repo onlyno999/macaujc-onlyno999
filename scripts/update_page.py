@@ -210,7 +210,7 @@ body{{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;max-w
 @media(min-width:1100px){{body{{max-width:min(1400px,96vw);padding:24px 2vw}}}}
 h1{{font-size:24px;margin:0 0 4px}} .sub{{color:#666;margin-bottom:20px}}
 .card{{background:#fff;border:1px solid #e5e5e5;border-radius:12px;padding:16px;margin-bottom:16px}}
-.stats{{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:8px}} .stat{{flex:1;min-width:150px;background:#fff;border:1px solid #e5e5e5;border-radius:12px;padding:14px 12px;text-align:center}}
+.stats{{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:8px}} .stat{{min-width:0;background:#fff;border:1px solid #e5e5e5;border-radius:12px;padding:14px 12px;text-align:center}}
 .stat .stat-title{{font-size:15px;font-weight:700;margin-bottom:6px}} .stat b{{display:block;font-size:26px}} .stat span{{color:#666;font-size:13px}}
 .stats-total{{color:#666;font-size:13px;text-align:center;margin-bottom:16px}}
 .next{{text-align:center;padding:8px 0}} .next-label{{font-size:15px;font-weight:700;margin-bottom:10px}}
