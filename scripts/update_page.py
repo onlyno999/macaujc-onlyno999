@@ -42,6 +42,43 @@ def parse_groups(path):
             out.append(None)
     return out[0], out[1]
 
+def parse_tema(base, period):
+    """读特码推荐文件（用户2026-12-17定）：~/workspace/macaujc/tema12_推荐.txt，
+    格式：特码推荐（<期号>期）：<方案名>（连败N期，综合分X%）：12个号、分隔。
+    期号对不上返回 None。"""
+    p = base / "tema12_推荐.txt"
+    if not p.exists():
+        return None
+    text = p.read_text(encoding="utf-8", errors="replace")
+    m = re.search(r"特码推荐（(\d+)期）：([^（]+)（连败(\d+)期，综合分[0-9.]+%）："
+                  r"([0-9]{1,2}(?:、[0-9]{1,2}){11})", text)
+    if not m or int(m.group(1)) != period:
+        return None
+    return {"name": m.group(2).strip(), "streak": int(m.group(3)),
+            "pred": [int(x) for x in m.group(4).split("、")]}
+
+def parse_tema_records(base, drawn):
+    """读特码记录文件（用户2026-12-17定）：~/workspace/macaujc/tema12_记录.txt，
+    每行：<期号> <方案名> 连败N期 <12个号、分隔>。特码=开奖7码第7个，
+    在12码里=成功，没出现=失败，未开奖=待开奖。返回最近10期（新到旧）。"""
+    p = base / "tema12_记录.txt"
+    if not p.exists():
+        return []
+    out = []
+    for ln in p.read_text(encoding="utf-8", errors="replace").splitlines():
+        m = re.match(r"(\d+) (\S+) 连败(\d+)期 ([0-9]{1,2}(?:、[0-9]{1,2}){11})", ln.strip())
+        if not m:
+            continue
+        period = int(m.group(1))
+        pred = [int(x) for x in m.group(4).split("、")]
+        d = drawn.get(period)
+        tema = d[6] if d and len(d) >= 7 else None
+        result = "待开奖" if tema is None else ("成功" if tema in pred else "失败")
+        out.append({"period": period, "name": m.group(2), "streak": int(m.group(3)),
+                    "pred": pred, "tema": tema, "result": result})
+    out.sort(key=lambda r: -r["period"])
+    return out[:10]
+
 def parse_prediction(path):
     text = path.read_text(encoding="utf-8", errors="replace")
     idx = text.find("预测不可能出现的6个号码")
@@ -187,12 +224,23 @@ def main():
                 return (f"<div class='group'><div class='group-label'>{title}</div>"
                         f"<div class='group-scheme'>{html.escape(g['name'])} · {kind}{g['streak']}期</div>"
                         f"<div class='balls big'>{' '.join(ball(n) for n in g['pred'])}</div></div>")
+            # 特码推荐（用户2026-12-17定）：连续成功最大6码底下再加一排，12个号两行每行6个
+            tema = parse_tema(base, latest["period"])
+            tema_html = ""
+            if tema:
+                row1 = " ".join(ball(n) for n in tema["pred"][:6])
+                row2 = " ".join(ball(n) for n in tema["pred"][6:])
+                tema_html = (f"<div class='group' style='margin-top:16px'><div class='group-label'>特码推荐</div>"
+                             f"<div class='group-scheme'>{html.escape(tema['name'])} · 连败{tema['streak']}期</div>"
+                             f"<div class='balls big'>{row1}</div>"
+                             f"<div class='balls big' style='margin-top:6px'>{row2}</div></div>")
             next_html = (f"<div class='next'><div class='next-label'>下一期 · {latest['period']}期（21:35开奖）</div>"
                          f"<div class='groups'>"
-                         + group_html("连续失败最大", group_first, "连败")
-                         + group_html("连续成功最大", group_second, "连胜")
+                         + group_html("六不出号码", group_first, "连败")
+                         + group_html("三中三二中二", group_second, "连胜")
                          + "</div>"
-                         f"<div class='next-note'>预测不可能出现的6个号码 · 两组推荐，两组都核对、都计入战绩 · 待开奖核对</div></div>")
+                         + tema_html
+                         + f"<div class='next-note'>预测不可能出现的6个号码 · 第1组是六不出，第2组是三中三二中二，两组都核对、都计入战绩 · 待开奖核对</div></div>")
         else:
             next_html = (f"<div class='next'><div class='next-label'>下一期 · {latest['period']}期（21:35开奖）</div>"
                          f"<div class='balls big'>{' '.join(ball(n) for n in latest['pred'])}</div>"
@@ -200,6 +248,18 @@ def main():
     elif latest:
         next_html = (f"<div class='next'><div class='next-label'>最新已核对 · {latest['period']}期</div>"
                      f"<div class='balls big'>{' '.join(ball(n) for n in latest['pred'])}</div></div>")
+
+    # 特码记录框（用户2026-12-17定）：现有记录框下面单独一框，最近10期
+    tema_rows = ""
+    for r in parse_tema_records(base, drawn):
+        pred_html = " ".join(ball(n, "hit" if r["tema"] == n else "") for n in r["pred"])
+        tema_html = ball(r["tema"], "hit" if r["result"] == "成功" else "") if r["tema"] is not None else "—"
+        res_cls = "ok" if r["result"] == "成功" else ("bad" if r["result"] == "失败" else "wait")
+        tema_rows += (f"<tr><td>{r['period']}</td><td><div class='balls-row'>{pred_html}</div></td>"
+                      f"<td>{tema_html}</td><td><span class='tag {res_cls}'>{r['result']}</span></td></tr>")
+    tema_card = (f"<div class='card'><h2 style='font-size:17px;margin:0 0 12px'>预测与核对记录特码（最近10期）</h2>"
+                 f"<div class='table-wrap'><table><tr><th>期号</th><th>推荐12码</th><th>开出特码</th><th>结果</th></tr>"
+                 f"{tema_rows or '<tr><td colspan=4>暂无特码记录</td></tr>'}</table></div></div>")
 
     page = f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
@@ -241,6 +301,7 @@ table.race{{min-width:0}} table.race th,table.race td{{white-space:normal;font-s
 <div class="card"><h2 style="font-size:17px;margin:0 0 12px">预测与核对记录（最近10期）</h2>
 <div class="table-wrap"><table><tr><th>期号</th><th>组别</th><th>预测6码</th><th>开奖7码</th><th>命中号</th><th>结果</th></tr>
 {table}</table></div></div>
+{tema_card}
 <div class="card"><h2 style="font-size:17px;margin:0 0 8px">神经网络算法，自我学习，自我进化，无需人工干预。</h2>
 <div class="note">12种真神经网络（MLP单/双层、LSTM双版本、GRU、1D-CNN、Transformer、Autoencoder、GAN判别式、ELM、RBF、Hopfield），只用2026年历史（2026001期起）全年反推排名；整组6码一模一样的直接排除去重，每期挑连败次数最大的方案出预测，只跑一期，失败连败归零往最后排，下一期挑第2个最大连败的。网页推荐写两组：一组连续失败最大（正式预测），一组连续成功最大；从2026351期起两组都核对、都计入战绩统计，成功率分两组统计（各组成功数/已核对数），记录表每期双排。神经网络每10期滚动重训、只用开奖前数据，自我学习、自我进化。每天21:35自动核对上一期、反推排名、预测下一期并更新本页，无需人工干预。开奖是随机的，没有真正不可能的号，仅供娱乐参考，不涉及投注建议。</div></div>
 <div class="foot">最后更新：{now}（北京时间）· Agent：onlyno999/macaujc-onlyno999</div>
