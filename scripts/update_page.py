@@ -116,12 +116,13 @@ def main():
                      "groups": groups})
     rows.sort(key=lambda r: -r["period"])
     total_groups = len(all_groups)
+    total_periods = len(rows)
     rows = rows[:MAX_RECORDS]  # 表格只保留最近10期
 
     checked = [g for g in all_groups if g["result"] in ("成功", "失败")]
     success = [g for g in checked if g["result"] == "成功"]
     rate = f"{len(success)/len(checked)*100:.1f}%" if checked else "—"
-    # 用户2026-12-17定：顶部统计两组分开——第一组/第二组各有成功数/已核对数与成功率。
+    # 用户2026-12-17定：顶部恢复原四卡（第一组口径），后面只多加第二组成功期数与成功率。
     # 旧期只有第一组数据（label为空）归第一组。
     def group_stat(label):
         gs = [g for g in checked if (g["label"] or "连续失败最大") == label]
@@ -229,10 +230,13 @@ table.race{{min-width:0}} table.race th,table.race td{{white-space:normal;font-s
 <h1>Muse Ai澳门 · 每日《六不开玩法》</h1>
 <div class="sub">每天21:35出结果 5分钟左右刷新下一期 · 每期7个号（1–49）· 六不开的号码。</div>
 <div class="stats">
-<div class="stat"><div class="stat-title">连续失败最大</div><b>{g1_ok}/{g1_n}</b><span>成功数/已核对数</span><b>{g1_rate}</b><span>成功率</span></div>
-<div class="stat"><div class="stat-title">连续成功最大</div><b>{g2_ok}/{g2_n}</b><span>成功数/已核对数</span><b>{g2_rate}</b><span>成功率</span></div>
+<div class="stat"><b>{g1_n}</b><span>已核对期数</span></div>
+<div class="stat"><b>{g1_ok}</b><span>成功期数</span></div>
+<div class="stat"><b>{g1_rate}</b><span>成功率</span></div>
+<div class="stat"><b>{total_periods}</b><span>预测总期数</span></div>
+<div class="stat"><b>{g2_ok}/{g2_n}</b><span>第二组成功期数</span></div>
+<div class="stat"><b>{g2_rate}</b><span>第二组成功率</span></div>
 </div>
-<div class="stats-total">两组合计：成功 {len(success)}/{len(checked)} · 成功率 {rate} · 预测共 {total_groups} 组</div>
 <div class="card">{next_html}</div>
 <div class="card"><h2 style="font-size:17px;margin:0 0 12px">预测与核对记录（最近10期）</h2>
 <div class="table-wrap"><table><tr><th>期号</th><th>组别</th><th>预测6码</th><th>开奖7码</th><th>命中号</th><th>结果</th></tr>
