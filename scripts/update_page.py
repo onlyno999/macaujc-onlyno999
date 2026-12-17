@@ -81,8 +81,11 @@ def main():
     drawn = parse_history((base / "history.txt").read_text(encoding="utf-8", errors="replace")) if (base / "history.txt").exists() else {}
 
     # 用户定：历史记录最多保存10期（网页和战绩表只显示最近10期，滚动）
+    # 用户2026-12-17定：两组都参与统计——从2026351期起每期两组（连续失败最大+连续成功最大）
+    # 都核对、都计入累计成功率（按总组数算）；此前只有第一组数据的期单行、照旧计入。
     MAX_RECORDS = 10
-    rows = []
+    rows = []       # 每期一条，含 groups 列表（1组或2组）
+    all_groups = [] # 全部期全部组，用于累计统计
     for p in sorted(base.glob("*_预测不可能出现6码.txt")):
         m = PRED_FILE.search(p.name)
         if not m:
@@ -92,18 +95,31 @@ def main():
         if len(pred) != 6:
             continue
         d = drawn.get(period)
-        if d is None:
-            # 未开奖：结果直接显示待开奖
-            result, hit = "待开奖", []
+        first, second = parse_groups(p)
+        if first and second:
+            entries = [("连续失败最大", first), ("连续成功最大", second)]
         else:
-            hit = [n for n in pred if n in d]
-            result = "成功" if not hit else "失败"
-        rows.append({"period": period, "pred": pred, "drawn": d, "hit": hit, "result": result})
+            entries = [("", {"name": "", "streak": 0, "pred": pred})]
+        groups = []
+        for label, g in entries:
+            if d is None:
+                result, hit = "待开奖", []
+            else:
+                hit = [n for n in g["pred"] if n in d]
+                result = "成功" if not hit else "失败"
+            grp = {"label": label, "name": g["name"], "pred": g["pred"],
+                   "hit": hit, "result": result}
+            groups.append(grp)
+            all_groups.append(grp)
+        rows.append({"period": period, "pred": pred, "drawn": d,
+                     "hit": groups[0]["hit"], "result": groups[0]["result"],
+                     "groups": groups})
     rows.sort(key=lambda r: -r["period"])
-    rows = rows[:MAX_RECORDS]  # 只保留最近10期
+    total_groups = len(all_groups)
+    rows = rows[:MAX_RECORDS]  # 表格只保留最近10期
 
-    checked = [r for r in rows if r["result"] in ("成功", "失败")]
-    success = [r for r in checked if r["result"] == "成功"]
+    checked = [g for g in all_groups if g["result"] in ("成功", "失败")]
+    success = [g for g in checked if g["result"] == "成功"]
     rate = f"{len(success)/len(checked)*100:.1f}%" if checked else "—"
     pending = [r for r in rows if r["result"] == "待开奖"]
     latest = pending[0] if pending else (rows[0] if rows else None)
@@ -120,20 +136,33 @@ def main():
     now = (datetime.now(timezone.utc) + timedelta(hours=8)).strftime("%Y-%m-%d %H:%M")
 
     def row_html(r):
-        pred = " ".join(ball(n, "hit" if n in r["hit"] else "") for n in r["pred"])
-        # 开奖7码下面直接写已开奖；命中号单独一格，必须清楚显示命中的号
+        # 双排（用户2026-12-17定）：每期两行，第一行连续失败最大组、第二行连续成功最大组；
+        # 只有第一组数据的旧期单行。期号与开奖7码跨两行合并。
         if r["drawn"]:
             drawn_html = "<div class='balls-row'>" + " ".join(ball(n) for n in r["drawn"]) + "</div><div class='drawn-note'>已开奖</div>"
         else:
             drawn_html = "—"
-        hit_html = " ".join(ball(n, "hit") for n in r["hit"]) if r["hit"] else "无"
-        res_cls = "ok" if r["result"] == "成功" else ("bad" if r["result"] == "失败" else "wait")
-        return (f"<tr><td>{r['period']}</td><td><div class='balls-row'>{pred}</div></td>"
-                f"<td>{drawn_html}</td>"
-                f"<td class='hit-cell'><div class='balls-row'>{hit_html}</div></td>"
-                f"<td><span class='tag {res_cls}'>{r['result']}</span></td></tr>")
+        span = len(r["groups"])
+        out = []
+        for i, g in enumerate(r["groups"]):
+            pred = " ".join(ball(n, "hit" if n in g["hit"] else "") for n in g["pred"])
+            hit_html = " ".join(ball(n, "hit") for n in g["hit"]) if g["hit"] else "无"
+            res_cls = "ok" if g["result"] == "成功" else ("bad" if g["result"] == "失败" else "wait")
+            label = g["label"] or "—"
+            if g["name"]:
+                label += f"<div class='group-scheme'>{html.escape(g['name'])}</div>"
+            cells = ""
+            if i == 0:
+                cells += f"<td rowspan='{span}'>{r['period']}</td>"
+            cells += f"<td>{label}</td><td><div class='balls-row'>{pred}</div></td>"
+            if i == 0:
+                cells += f"<td rowspan='{span}'>{drawn_html}</td>"
+            cells += (f"<td class='hit-cell'><div class='balls-row'>{hit_html}</div></td>"
+                      f"<td><span class='tag {res_cls}'>{g['result']}</span></td>")
+            out.append(f"<tr>{cells}</tr>")
+        return "\n".join(out)
 
-    table = "\n".join(row_html(r) for r in rows) or "<tr><td colspan='5'>暂无预测记录</td></tr>"
+    table = "\n".join(row_html(r) for r in rows) or "<tr><td colspan='6'>暂无预测记录</td></tr>"
     race_rows = ""
     for rank, name, rate_str, pred in race_top:
         race_rows += (f"<tr><td>{rank}</td><td class='scheme'>{html.escape(name)}</td>"
@@ -143,8 +172,8 @@ def main():
                   f"<div class='note' style='margin-top:8px'>每开出一期，12种真神经网络全部重新反推排名，正式预测方案换时这张榜会变。</div>") if race_top else ""
     next_html = ""
     if latest and latest["result"] == "待开奖":
-        # 两组推荐（用户2026-12-16晚定）：第一组连续失败最大（正式预测，核对以这组为准），
-        # 第二组连续成功最大（只展示不计战绩）；旧预测文件无两组信息时退回单组显示
+        # 两组推荐（用户2026-12-16晚定、2026-12-17改定两组都参与统计）：第一组连续失败最大（正式预测），
+        # 第二组连续成功最大，两组都核对都计战绩；旧预测文件无两组信息时退回单组显示
         if group_first and group_second:
             def group_html(title, g, kind):
                 return (f"<div class='group'><div class='group-label'>{title}</div>"
@@ -155,7 +184,7 @@ def main():
                          + group_html("连续失败最大", group_first, "连败")
                          + group_html("连续成功最大", group_second, "连胜")
                          + "</div>"
-                         f"<div class='next-note'>预测不可能出现的6个号码 · 两组推荐，核对与战绩以连续失败最大这组为准 · 待开奖核对</div></div>")
+                         f"<div class='next-note'>预测不可能出现的6个号码 · 两组推荐，两组都核对、都计入战绩 · 待开奖核对</div></div>")
         else:
             next_html = (f"<div class='next'><div class='next-label'>下一期 · {latest['period']}期（21:35开奖）</div>"
                          f"<div class='balls big'>{' '.join(ball(n) for n in latest['pred'])}</div>"
@@ -192,22 +221,22 @@ table.race{{min-width:0}} table.race th,table.race td{{white-space:normal;font-s
 <h1>Muse Ai澳门 · 每日《六不开玩法》</h1>
 <div class="sub">每天21:35出结果 5分钟左右刷新下一期 · 每期7个号（1–49）· 六不开的号码。</div>
 <div class="stats">
-<div class="stat"><b>{len(checked)}</b><span>已核对期数</span></div>
-<div class="stat"><b>{len(success)}</b><span>成功期数</span></div>
+<div class="stat"><b>{len(checked)}</b><span>已核对组数</span></div>
+<div class="stat"><b>{len(success)}</b><span>成功组数</span></div>
 <div class="stat"><b>{rate}</b><span>成功率</span></div>
-<div class="stat"><b>{len(rows)}</b><span>预测总期数</span></div>
+<div class="stat"><b>{total_groups}</b><span>预测总组数</span></div>
 </div>
 <div class="card">{next_html}</div>
 <div class="card"><h2 style="font-size:17px;margin:0 0 12px">预测与核对记录（最近10期）</h2>
-<div class="table-wrap"><table><tr><th>期号</th><th>预测6码</th><th>开奖7码</th><th>命中号</th><th>结果</th></tr>
+<div class="table-wrap"><table><tr><th>期号</th><th>组别</th><th>预测6码</th><th>开奖7码</th><th>命中号</th><th>结果</th></tr>
 {table}</table></div></div>
 <div class="card"><h2 style="font-size:17px;margin:0 0 8px">神经网络算法，自我学习，自我进化，无需人工干预。</h2>
-<div class="note">12种真神经网络（MLP单/双层、LSTM双版本、GRU、1D-CNN、Transformer、Autoencoder、GAN判别式、ELM、RBF、Hopfield），只用2026年历史（2026001期起）全年反推排名；整组6码一模一样的直接排除去重，每期挑连败次数最大的方案出预测，只跑一期，失败连败归零往最后排，下一期挑第2个最大连败的。网页推荐写两组：一组连续失败最大（正式预测，核对与战绩以这组为准），一组连续成功最大（只展示，不计入战绩核对）。神经网络每10期滚动重训、只用开奖前数据，自我学习、自我进化。每天21:35自动核对上一期、反推排名、预测下一期并更新本页，无需人工干预。开奖是随机的，没有真正不可能的号，仅供娱乐参考，不涉及投注建议。</div></div>
+<div class="note">12种真神经网络（MLP单/双层、LSTM双版本、GRU、1D-CNN、Transformer、Autoencoder、GAN判别式、ELM、RBF、Hopfield），只用2026年历史（2026001期起）全年反推排名；整组6码一模一样的直接排除去重，每期挑连败次数最大的方案出预测，只跑一期，失败连败归零往最后排，下一期挑第2个最大连败的。网页推荐写两组：一组连续失败最大（正式预测），一组连续成功最大；从2026351期起两组都核对、都计入战绩统计，累计成功率按两组总组数算，记录表每期双排。神经网络每10期滚动重训、只用开奖前数据，自我学习、自我进化。每天21:35自动核对上一期、反推排名、预测下一期并更新本页，无需人工干预。开奖是随机的，没有真正不可能的号，仅供娱乐参考，不涉及投注建议。</div></div>
 <div class="foot">最后更新：{now}（北京时间）· Agent：onlyno999/macaujc-onlyno999</div>
 </body></html>
 """
     Path(args.out).write_text(page, encoding="utf-8")
-    print(f"写出 {args.out}：{len(rows)}期预测，{len(checked)}期已核对，成功{len(success)}期，成功率{rate}")
+    print(f"写出 {args.out}：{len(rows)}期预测（共{total_groups}组），{len(checked)}组已核对，成功{len(success)}组，成功率{rate}")
 
 if __name__ == "__main__":
     main()
