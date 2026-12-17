@@ -100,11 +100,10 @@ def backtest(schemes, data, feats, cache):
         preds_bt = [cached_pred(cache, slot, fn, feats[idx - 50]) for idx in range(50, n)]
         wins = [1 if all(x not in data[idx][1] for x in preds_bt[idx - 50]) else 0
                 for idx in range(50, n)]
-        # 第二组三中三二中二（用户2026-12-17定）：前6个号里出现2或3个算成功；
-        # 特码（第7个）出现在预测6码里优先判失败；0、1、4个以上也失败。
+        # 第二组三中三二中二（用户2026-12-17 22:39纠正）：开出的7个号里出现2或3个算成功，
+        # 特码在里面也算中的一个；0、1、4个以上失败。
         def win2(pred, drawn):
-            if drawn[6] in pred: return 0
-            return 1 if len(set(pred) & set(drawn[:6])) in (2, 3) else 0
+            return 1 if len(set(pred) & set(drawn)) in (2, 3) else 0
         wins2 = [win2(preds_bt[idx - 50], data[idx][1]) for idx in range(50, n)]
         full = sum(wins) / total
         w70 = sum(wins[-70:]) / min(70, total)
@@ -206,7 +205,7 @@ def main():
                  f"（全年{leader['full_succ']}/{leader['total']}={leader['full']*100:.1f}%，"
                  f"近70期{leader['w70_succ']}/70={leader['w70']*100:.1f}%，近10期{leader['w10_succ']}/10={leader['w10']*100:.0f}%）")
     lines.append(f"下一期 {nxt} 正式预测（第一组·连续失败最大，两组都参与核对统计）：{leader_pred}")
-    lines.append(f"第二组（三中三二中二·连续成功最大，也参与核对统计；成功=前6个号出现2或3个且特码不在预测6码里）：{win_leader['name']}（连胜{win_leader['win_streak2']}期为当前最大，"
+    lines.append(f"第二组（三中三二中二·连续成功最大，也参与核对统计；成功=开出的7个号里出现2或3个，特码在里面也算中）：{win_leader['name']}（连胜{win_leader['win_streak2']}期为当前最大，"
                  f"综合分 {win_leader['comp']*100:.1f}%，综合排名第{rows.index(win_leader)+1}名），下一期 {nxt} 推荐：{win_pred}")
     lines.append("")
     lines.append("| 名次 | 方案 | 综合分 | 全年 | 近70期 | 近10期 | 上一期 | 当前连败 | 当前连胜（三中三二中二） | 下一期推荐6码 |")

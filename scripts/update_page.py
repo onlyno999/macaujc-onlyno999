@@ -142,9 +142,9 @@ def main():
             if d is None:
                 result, hit = "待开奖", []
             elif label == "连续成功最大":
-                # 三中三二中二（用户2026-12-17定）：前6个号出现2或3个成功；特码在预测6码里优先失败
-                hit = [n for n in g["pred"] if n in d[:6]]
-                result = "成功" if (d[6] not in g["pred"] and len(hit) in (2, 3)) else "失败"
+                # 三中三二中二（用户2026-12-17 22:39纠正）：7个号里出现2或3个成功，特码也算中
+                hit = [n for n in g["pred"] if n in d]
+                result = "成功" if len(hit) in (2, 3) else "失败"
             else:
                 hit = [n for n in g["pred"] if n in d]
                 result = "成功" if not hit else "失败"
@@ -307,7 +307,7 @@ table.race{{min-width:0}} table.race th,table.race td{{white-space:normal;font-s
 {table}</table></div></div>
 {tema_card}
 <div class="card"><h2 style="font-size:17px;margin:0 0 8px">神经网络算法，自我学习，自我进化，无需人工干预。</h2>
-<div class="note">12种真神经网络（MLP单/双层、LSTM双版本、GRU、1D-CNN、Transformer、Autoencoder、GAN判别式、ELM、RBF、Hopfield），只用2026年历史（2026001期起）全年反推排名；整组6码一模一样的直接排除去重，每期挑连败次数最大的方案出预测，只跑一期，失败连败归零往最后排，下一期挑第2个最大连败的。网页推荐写两组：一组连续失败最大（正式预测），一组连续成功最大（三中三二中二：前6个号出现2或3个算成功，特码出现在这6个号里算失败）；从2026351期起两组都核对、都计入战绩统计，成功率分两组统计（各组成功数/已核对数），记录表每期双排。神经网络每10期滚动重训、只用开奖前数据，自我学习、自我进化。每天21:35自动核对上一期、反推排名、预测下一期并更新本页，无需人工干预。开奖是随机的，没有真正不可能的号，仅供娱乐参考，不涉及投注建议。</div></div>
+<div class="note">12种真神经网络（MLP单/双层、LSTM双版本、GRU、1D-CNN、Transformer、Autoencoder、GAN判别式、ELM、RBF、Hopfield），只用2026年历史（2026001期起）全年反推排名；整组6码一模一样的直接排除去重，每期挑连败次数最大的方案出预测，只跑一期，失败连败归零往最后排，下一期挑第2个最大连败的。网页推荐写两组：一组连续失败最大（正式预测），一组连续成功最大（三中三二中二：开出的7个号里出现2或3个算成功，特码在里面也算中）；从2026351期起两组都核对、都计入战绩统计，成功率分两组统计（各组成功数/已核对数），记录表每期双排。神经网络每10期滚动重训、只用开奖前数据，自我学习、自我进化。每天21:35自动核对上一期、反推排名、预测下一期并更新本页，无需人工干预。开奖是随机的，没有真正不可能的号，仅供娱乐参考，不涉及投注建议。</div></div>
 <div class="foot">最后更新：{now}（北京时间）· Agent：onlyno999/macaujc-onlyno999</div>
 </body></html>
 """
