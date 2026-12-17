@@ -157,9 +157,7 @@ def main():
             pred = " ".join(ball(n, "hit" if n in g["hit"] else "") for n in g["pred"])
             hit_html = " ".join(ball(n, "hit") for n in g["hit"]) if g["hit"] else "无"
             res_cls = "ok" if g["result"] == "成功" else ("bad" if g["result"] == "失败" else "wait")
-            label = g["label"] or "—"
-            if g["name"]:
-                label += f"<div class='group-scheme'>{html.escape(g['name'])}</div>"
+            label = "—"  # 用户2026-12-17定：组别列只写—
             cells = ""
             if i == 0:
                 cells += f"<td rowspan='{span}'>{r['period']}</td>"
