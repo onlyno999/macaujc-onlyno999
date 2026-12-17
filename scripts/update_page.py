@@ -121,6 +121,15 @@ def main():
     checked = [g for g in all_groups if g["result"] in ("成功", "失败")]
     success = [g for g in checked if g["result"] == "成功"]
     rate = f"{len(success)/len(checked)*100:.1f}%" if checked else "—"
+    # 用户2026-12-17定：顶部统计两组分开——第一组/第二组各有成功数/已核对数与成功率。
+    # 旧期只有第一组数据（label为空）归第一组。
+    def group_stat(label):
+        gs = [g for g in checked if (g["label"] or "连续失败最大") == label]
+        ok = [g for g in gs if g["result"] == "成功"]
+        r = f"{len(ok)/len(gs)*100:.1f}%" if gs else "待开奖"
+        return len(ok), len(gs), r
+    g1_ok, g1_n, g1_rate = group_stat("连续失败最大")
+    g2_ok, g2_n, g2_rate = group_stat("连续成功最大")
     pending = [r for r in rows if r["result"] == "待开奖"]
     latest = pending[0] if pending else (rows[0] if rows else None)
     # 赛马第一名方案：取下一期预测文件里的第一名方案名
@@ -202,8 +211,9 @@ body{{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;max-w
 @media(min-width:1100px){{body{{max-width:min(1400px,96vw);padding:24px 2vw}}}}
 h1{{font-size:24px;margin:0 0 4px}} .sub{{color:#666;margin-bottom:20px}}
 .card{{background:#fff;border:1px solid #e5e5e5;border-radius:12px;padding:16px;margin-bottom:16px}}
-.stats{{display:flex;gap:12px;flex-wrap:wrap}} .stat{{flex:1;min-width:120px;background:#fff;border:1px solid #e5e5e5;border-radius:12px;padding:12px;text-align:center}}
-.stat b{{display:block;font-size:26px}} .stat span{{color:#666;font-size:13px}}
+.stats{{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:8px}} .stat{{flex:1;min-width:150px;background:#fff;border:1px solid #e5e5e5;border-radius:12px;padding:14px 12px;text-align:center}}
+.stat .stat-title{{font-size:15px;font-weight:700;margin-bottom:6px}} .stat b{{display:block;font-size:26px}} .stat span{{color:#666;font-size:13px}}
+.stats-total{{color:#666;font-size:13px;text-align:center;margin-bottom:16px}}
 .next{{text-align:center;padding:8px 0}} .next-label{{font-size:15px;font-weight:700;margin-bottom:10px}}
 .groups{{display:flex;gap:16px;flex-wrap:wrap;justify-content:center}} .group{{flex:1;min-width:260px}}
 .group-label{{font-size:15px;font-weight:700;margin-bottom:4px}} .group-scheme{{color:#666;font-size:13px;margin-bottom:8px}}
@@ -221,17 +231,16 @@ table.race{{min-width:0}} table.race th,table.race td{{white-space:normal;font-s
 <h1>Muse Ai澳门 · 每日《六不开玩法》</h1>
 <div class="sub">每天21:35出结果 5分钟左右刷新下一期 · 每期7个号（1–49）· 六不开的号码。</div>
 <div class="stats">
-<div class="stat"><b>{len(checked)}</b><span>已核对组数</span></div>
-<div class="stat"><b>{len(success)}</b><span>成功组数</span></div>
-<div class="stat"><b>{rate}</b><span>成功率</span></div>
-<div class="stat"><b>{total_groups}</b><span>预测总组数</span></div>
+<div class="stat"><div class="stat-title">连续失败最大</div><b>{g1_ok}/{g1_n}</b><span>成功数/已核对数</span><b>{g1_rate}</b><span>成功率</span></div>
+<div class="stat"><div class="stat-title">连续成功最大</div><b>{g2_ok}/{g2_n}</b><span>成功数/已核对数</span><b>{g2_rate}</b><span>成功率</span></div>
 </div>
+<div class="stats-total">两组合计：成功 {len(success)}/{len(checked)} · 成功率 {rate} · 预测共 {total_groups} 组</div>
 <div class="card">{next_html}</div>
 <div class="card"><h2 style="font-size:17px;margin:0 0 12px">预测与核对记录（最近10期）</h2>
 <div class="table-wrap"><table><tr><th>期号</th><th>组别</th><th>预测6码</th><th>开奖7码</th><th>命中号</th><th>结果</th></tr>
 {table}</table></div></div>
 <div class="card"><h2 style="font-size:17px;margin:0 0 8px">神经网络算法，自我学习，自我进化，无需人工干预。</h2>
-<div class="note">12种真神经网络（MLP单/双层、LSTM双版本、GRU、1D-CNN、Transformer、Autoencoder、GAN判别式、ELM、RBF、Hopfield），只用2026年历史（2026001期起）全年反推排名；整组6码一模一样的直接排除去重，每期挑连败次数最大的方案出预测，只跑一期，失败连败归零往最后排，下一期挑第2个最大连败的。网页推荐写两组：一组连续失败最大（正式预测），一组连续成功最大；从2026351期起两组都核对、都计入战绩统计，累计成功率按两组总组数算，记录表每期双排。神经网络每10期滚动重训、只用开奖前数据，自我学习、自我进化。每天21:35自动核对上一期、反推排名、预测下一期并更新本页，无需人工干预。开奖是随机的，没有真正不可能的号，仅供娱乐参考，不涉及投注建议。</div></div>
+<div class="note">12种真神经网络（MLP单/双层、LSTM双版本、GRU、1D-CNN、Transformer、Autoencoder、GAN判别式、ELM、RBF、Hopfield），只用2026年历史（2026001期起）全年反推排名；整组6码一模一样的直接排除去重，每期挑连败次数最大的方案出预测，只跑一期，失败连败归零往最后排，下一期挑第2个最大连败的。网页推荐写两组：一组连续失败最大（正式预测），一组连续成功最大；从2026351期起两组都核对、都计入战绩统计，成功率分两组统计（各组成功数/已核对数），记录表每期双排。神经网络每10期滚动重训、只用开奖前数据，自我学习、自我进化。每天21:35自动核对上一期、反推排名、预测下一期并更新本页，无需人工干预。开奖是随机的，没有真正不可能的号，仅供娱乐参考，不涉及投注建议。</div></div>
 <div class="foot">最后更新：{now}（北京时间）· Agent：onlyno999/macaujc-onlyno999</div>
 </body></html>
 """
