@@ -13,11 +13,40 @@
 - schemes100.py、new_algos_old.py、new_algos_nn30.py 保留作历史，不再参与。神经网络每10期滚动重训。
 用法：python3 race.py [--dir ~/workspace/macaujc] [--out ~/workspace/macaujc/赛马榜.md]
 """
-import argparse, collections, importlib.util, json
+import argparse, collections, hashlib, importlib.util, json, os
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROSTER_PATH = HERE / "roster.json"
+CACHE_PATH = Path(os.environ.get("MACAUJC_PRED_CACHE", HERE / "pred_cache.json"))
+
+def _algo_hash():
+    return hashlib.sha256((HERE / "new_algos.py").read_bytes()).hexdigest()[:16]
+
+def load_cache():
+    if CACHE_PATH.exists():
+        try:
+            c = json.loads(CACHE_PATH.read_text(encoding="utf-8"))
+            if c.get("algo_hash") == _algo_hash():
+                return c
+        except Exception:
+            pass
+    return {"algo_hash": _algo_hash(), "preds": {}}
+
+def save_cache(cache):
+    CACHE_PATH.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
+
+def cached_pred(cache, slot, fn, feat):
+    """历史期预测只取决于开奖前数据，数据不变结果不变；缓存命中直接复用，
+    每晚只算新增一期。prior 内容哈希对不上（历史数据被改）就重算该期。"""
+    period = str(feat["_period"])
+    h = hashlib.sha256(repr(feat["_prior"]).encode()).hexdigest()[:16]
+    ent = cache["preds"].setdefault(slot, {}).get(period)
+    if ent and ent[0] == h:
+        return list(ent[1])
+    pred = [int(x) for x in fn(feat)]
+    cache["preds"][slot][period] = [h, pred]
+    return pred
 C = list(range(1, 50))
 
 def load_be():
@@ -64,10 +93,10 @@ def enrich(feat, prior):
     feat["_tail_freq"] = {x: tf[x % 10] for x in C}
     return feat
 
-def backtest(schemes, data, feats):
+def backtest(schemes, data, feats, cache):
     n = len(data); total = n - 50; rows = []
     for slot, name, fn in schemes:
-        wins = [1 if all(x not in data[idx][1] for x in fn(feats[idx - 50])) else 0
+        wins = [1 if all(x not in data[idx][1] for x in cached_pred(cache, slot, fn, feats[idx - 50])) else 0
                 for idx in range(50, n)]
         full = sum(wins) / total
         w70 = sum(wins[-70:]) / min(70, total)
@@ -100,11 +129,13 @@ def main():
     n = len(data); latest = data[-1][0]; nxt = latest + 1
     roster = load_roster()
     feats = [enrich(be.stats(data[:idx]), data[:idx]) for idx in range(50, n)]
-    rows = backtest(load_new_algos(), data, feats)
+    cache = load_cache()
+    rows = backtest(load_new_algos(), data, feats, cache)
     top20 = rows[:12]
     f = enrich(be.stats(data), data)
     for r in rows:
-        r["next_pred"] = tuple(sorted(r["fn"](f)))
+        r["next_pred"] = tuple(sorted(cached_pred(cache, r["slot"], r["fn"], f)))
+    save_cache(cache)
     # 方案池变更重置状态（老S方案挑选作废）
     if roster.get("pool") != "nn12":
         old = roster.get("last_pick")
