@@ -2,8 +2,8 @@
  "pool": "nn12",
  "zeroed": {},
  "last_pick": {
-  "slot": "N10",
-  "name": "N10_ELM极限学习机",
-  "period": 2026351
+  "slot": "N09",
+  "name": "N09_GAN判别式",
+  "period": 2026352
  }
 }
