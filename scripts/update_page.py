@@ -28,19 +28,16 @@ def parse_leader(path):
     return m.group(1).strip() if m else ""
 
 def parse_groups(path):
-    """从预测文件取网页两组推荐：第一组（连续失败最大）与第二组（连续成功最大）。
-    返回 (first, second)，每组 dict(name, streak, pred) 或 None。"""
+    """从预测文件取六不出号码一组（连续失败最大）。旧文件第一组标签也认。
+    三中三二中二第2组已于2026-12-18去掉，不再读取。返回 dict 或 None。"""
     text = path.read_text(encoding="utf-8", errors="replace")
-    out = []
-    for label, kind in (("第一组（连续失败最大）", "连败"), ("第二组（连续成功最大）", "连胜")):
-        m = re.search(re.escape(label) + r"：([^（]+)（" + kind + r"(\d+)期，综合分[0-9.]+%）："
+    for label in ("六不出号码（连续失败最大）", "第一组（连续失败最大）"):
+        m = re.search(re.escape(label) + r"：([^（]+)（连败(\d+)期，综合分[0-9.]+%）："
                       r"([0-9]{1,2}(?:、[0-9]{1,2}){5})", text)
         if m:
-            out.append({"name": m.group(1).strip(), "streak": int(m.group(2)),
-                        "pred": [int(x) for x in m.group(3).split("、")]})
-        else:
-            out.append(None)
-    return out[0], out[1]
+            return {"name": m.group(1).strip(), "streak": int(m.group(2)),
+                    "pred": [int(x) for x in m.group(3).split("、")]}
+    return None
 
 def parse_tema(base, period):
     """读特码推荐文件（用户2026-12-17定）：~/workspace/macaujc/tema12_推荐.txt，
@@ -118,8 +115,7 @@ def main():
     drawn = parse_history((base / "history.txt").read_text(encoding="utf-8", errors="replace")) if (base / "history.txt").exists() else {}
 
     # 用户定：历史记录最多保存10期（网页和战绩表只显示最近10期，滚动）
-    # 用户2026-12-17定：两组都参与统计——从2026351期起每期两组（连续失败最大+连续成功最大）
-    # 都核对、都计入累计成功率（按总组数算）；此前只有第一组数据的期单行、照旧计入。
+    # 用户2026-12-18定：去掉三中三二中二第2组，网页去掉、不再统计；只显示六不出号码一组。
     MAX_RECORDS = 10
     rows = []       # 每期一条，含 groups 列表（1组或2组）
     all_groups = [] # 全部期全部组，用于累计统计
@@ -132,19 +128,12 @@ def main():
         if len(pred) != 6:
             continue
         d = drawn.get(period)
-        first, second = parse_groups(p)
-        if first and second:
-            entries = [("连续失败最大", first), ("连续成功最大", second)]
-        else:
-            entries = [("", {"name": "", "streak": 0, "pred": pred})]
+        first = parse_groups(p)
+        entries = [("", first or {"name": "", "streak": 0, "pred": pred})]
         groups = []
         for label, g in entries:
             if d is None:
                 result, hit = "待开奖", []
-            elif label == "连续成功最大":
-                # 三中三二中二（用户2026-12-17 22:39纠正）：7个号里出现2或3个成功，特码也算中
-                hit = [n for n in g["pred"] if n in d]
-                result = "成功" if len(hit) in (2, 3) else "失败"
             else:
                 hit = [n for n in g["pred"] if n in d]
                 result = "成功" if not hit else "失败"
@@ -163,32 +152,24 @@ def main():
     checked = [g for g in all_groups if g["result"] in ("成功", "失败")]
     success = [g for g in checked if g["result"] == "成功"]
     rate = f"{len(success)/len(checked)*100:.1f}%" if checked else "—"
-    # 用户2026-12-17定：顶部恢复原四卡（第一组口径），后面只多加第二组成功期数与成功率。
-    # 旧期只有第一组数据（label为空）归第一组。
-    def group_stat(label):
-        gs = [g for g in checked if (g["label"] or "连续失败最大") == label]
-        ok = [g for g in gs if g["result"] == "成功"]
-        r = f"{len(ok)/len(gs)*100:.1f}%" if gs else "待开奖"
-        return len(ok), len(gs), r
-    g1_ok, g1_n, g1_rate = group_stat("连续失败最大")
-    g2_ok, g2_n, g2_rate = group_stat("连续成功最大")
+    # 顶部原四卡（六不出号码口径）；第二组统计卡已于2026-12-18去掉。
+    g1_ok = len(success); g1_n = len(checked); g1_rate = rate
     pending = [r for r in rows if r["result"] == "待开奖"]
     latest = pending[0] if pending else (rows[0] if rows else None)
     # 赛马第一名方案：取下一期预测文件里的第一名方案名
     leader = ""
-    group_first = group_second = None
+    group_first = None
     if pending:
         p = base / f"{pending[0]['period']}_预测不可能出现6码.txt"
         if p.exists():
             leader = parse_leader(p)
-            group_first, group_second = parse_groups(p)
+            group_first = parse_groups(p)
     # 赛马榜前20名：第一名方案换时这里会变
     race_top, race_leader_line = parse_race(base)
     now = (datetime.now(timezone.utc) + timedelta(hours=8)).strftime("%Y-%m-%d %H:%M")
 
     def row_html(r):
-        # 双排（用户2026-12-17定）：每期两行，第一行连续失败最大组、第二行连续成功最大组；
-        # 只有第一组数据的旧期单行。期号与开奖7码跨两行合并。
+        # 单排（用户2026-12-18去掉第2组）：每期一行，只显示六不出号码组。
         if r["drawn"]:
             drawn_html = "<div class='balls-row'>" + " ".join(ball(n) for n in r["drawn"]) + "</div><div class='drawn-note'>已开奖</div>"
         else:
@@ -221,14 +202,13 @@ def main():
                   f"<div class='note' style='margin-top:8px'>每开出一期，12种真神经网络全部重新反推排名，正式预测方案换时这张榜会变。</div>") if race_top else ""
     next_html = ""
     if latest and latest["result"] == "待开奖":
-        # 两组推荐（用户2026-12-16晚定、2026-12-17改定两组都参与统计）：第一组连续失败最大（正式预测），
-        # 第二组连续成功最大，两组都核对都计战绩；旧预测文件无两组信息时退回单组显示
-        if group_first and group_second:
+        # 六不出号码一组 + 特码推荐（第2组已于2026-12-18去掉）
+        if group_first:
             def group_html(title, g, kind):
                 return (f"<div class='group'><div class='group-label'>{title}</div>"
                         f"<div class='group-scheme'>{html.escape(g['name'])} · {kind}{g['streak']}期</div>"
                         f"<div class='balls big'>{' '.join(ball(n) for n in g['pred'])}</div></div>")
-            # 特码推荐（用户2026-12-17定）：连续成功最大6码底下再加一排，12个号两行每行6个
+            # 特码推荐（用户2026-12-17定）：六不出6码底下加一排，12个号两行每行6个
             tema = parse_tema(base, latest["period"])
             tema_html = ""
             if tema:
@@ -241,10 +221,9 @@ def main():
             next_html = (f"<div class='next'><div class='next-label'>下一期 · {latest['period']}期（21:35开奖）</div>"
                          f"<div class='groups'>"
                          + group_html("六不出号码", group_first, "连败")
-                         + group_html("三中三二中二", group_second, "连胜")
                          + "</div>"
                          + tema_html
-                         + f"<div class='next-note'>预测不可能出现的6个号码 · 第1组是六不出，第2组是三中三二中二，两组都核对、都计入战绩 · 待开奖核对</div></div>")
+                         + f"<div class='next-note'>预测不可能出现的6个号码 · 六不出号码，核对计入战绩 · 待开奖核对</div></div>")
         else:
             next_html = (f"<div class='next'><div class='next-label'>下一期 · {latest['period']}期（21:35开奖）</div>"
                          f"<div class='balls big'>{' '.join(ball(n) for n in latest['pred'])}</div>"
@@ -298,8 +277,6 @@ table.race{{min-width:0}} table.race th,table.race td{{white-space:normal;font-s
 <div class="stat"><b>{g1_ok}</b><span>成功期数</span></div>
 <div class="stat"><b>{g1_rate}</b><span>成功率</span></div>
 <div class="stat"><b>{total_periods}</b><span>预测总期数</span></div>
-<div class="stat"><b>{g2_ok}/{g2_n}</b><span>第二组成功期数</span></div>
-<div class="stat"><b>{g2_rate}</b><span>第二组成功率</span></div>
 </div>
 <div class="card">{next_html}</div>
 <div class="card"><h2 style="font-size:17px;margin:0 0 12px">预测与核对记录（最近10期）</h2>
@@ -307,7 +284,7 @@ table.race{{min-width:0}} table.race th,table.race td{{white-space:normal;font-s
 {table}</table></div></div>
 {tema_card}
 <div class="card"><h2 style="font-size:17px;margin:0 0 8px">神经网络算法，自我学习，自我进化，无需人工干预。</h2>
-<div class="note">12种真神经网络（MLP单/双层、LSTM双版本、GRU、1D-CNN、Transformer、Autoencoder、GAN判别式、ELM、RBF、Hopfield），只用2026年历史（2026001期起）全年反推排名；整组6码一模一样的直接排除去重，每期挑连败次数最大的方案出预测，只跑一期，失败连败归零往最后排，下一期挑第2个最大连败的。网页推荐写两组：一组连续失败最大（正式预测），一组连续成功最大（三中三二中二：开出的7个号里出现2或3个算成功，特码在里面也算中）；从2026351期起两组都核对、都计入战绩统计，成功率分两组统计（各组成功数/已核对数），记录表每期双排。神经网络每10期滚动重训、只用开奖前数据，自我学习、自我进化。每天21:35自动核对上一期、反推排名、预测下一期并更新本页，无需人工干预。开奖是随机的，没有真正不可能的号，仅供娱乐参考，不涉及投注建议。</div></div>
+<div class="note">12种真神经网络（MLP单/双层、LSTM双版本、GRU、1D-CNN、Transformer、Autoencoder、GAN判别式、ELM、RBF、Hopfield），只用2026年历史（2026001期起）全年反推排名；整组6码一模一样的直接排除去重，每期挑连败次数最大的方案出预测，只跑一期，失败连败归零往最后排，下一期挑第2个最大连败的。网页推荐六不出号码一组（连续失败最大，正式预测），底下另有特码推荐12码（只看第7个特码，在12码里算成功）；六不出与特码分别核对、分别记录。神经网络每10期滚动重训、只用开奖前数据，自我学习、自我进化。每天21:35自动核对上一期、反推排名、预测下一期并更新本页，无需人工干预。开奖是随机的，没有真正不可能的号，仅供娱乐参考，不涉及投注建议。</div></div>
 <div class="foot">最后更新：{now}（北京时间）· Agent：onlyno999/macaujc-onlyno999</div>
 </body></html>
 """

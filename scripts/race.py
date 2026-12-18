@@ -7,10 +7,8 @@
   去重后为正式方案池；每期挑连败次数最大的，只跑一期：失败连败归零往最后排
   （归零点存 roster.json 的 zeroed），下一期挑第2个最大连败的；成功了下一期同样重新挑。
   挑选记录存 roster.json 的 last_pick。roster.json 只存状态，不再存方案名单/进化。
-- 网页两组推荐（用户2026-12-16晚定、2026-12-17改定两组都参与统计）：第一组=连续失败最大的正式预测；
-  第二组=连续成功（连胜）期数最大的方案（整组6码相同先去重只留连胜最长代表，并列挑综合分最高）。
-  从2026351期起两组都核对、都计入战绩统计（累计成功率按两组总组数算，此前只有第一组的期照旧计入）。
-  两组都写进预测文件与赛马榜，update_page.py 读取展示，网页记录表每期双排。
+- 只留六不出号码一组（用户2026-12-18令去掉三中三二中二第2组，网页去掉、不再统计）；
+  特码推荐12码另见 ~/workspace/macaujc/tema12.py。
 - schemes100.py、new_algos_old.py、new_algos_nn30.py 保留作历史，不再参与。神经网络每10期滚动重训。
 用法：python3 race.py [--dir ~/workspace/macaujc] [--out ~/workspace/macaujc/赛马榜.md]
 """
@@ -100,11 +98,6 @@ def backtest(schemes, data, feats, cache):
         preds_bt = [cached_pred(cache, slot, fn, feats[idx - 50]) for idx in range(50, n)]
         wins = [1 if all(x not in data[idx][1] for x in preds_bt[idx - 50]) else 0
                 for idx in range(50, n)]
-        # 第二组三中三二中二（用户2026-12-17 22:39纠正）：开出的7个号里出现2或3个算成功，
-        # 特码在里面也算中的一个；0、1、4个以上失败。
-        def win2(pred, drawn):
-            return 1 if len(set(pred) & set(drawn)) in (2, 3) else 0
-        wins2 = [win2(preds_bt[idx - 50], data[idx][1]) for idx in range(50, n)]
         full = sum(wins) / total
         w70 = sum(wins[-70:]) / min(70, total)
         w10 = sum(wins[-10:]) / min(10, total)
@@ -117,16 +110,12 @@ def backtest(schemes, data, feats, cache):
         for w in reversed(wins):
             if w == 1: win_streak += 1
             else: break
-        win_streak2 = 0
-        for w in reversed(wins2):
-            if w == 1: win_streak2 += 1
-            else: break
         rows.append({"slot": slot, "name": name, "fn": fn, "comp": comp,
                      "full": full, "full_succ": sum(wins), "total": total,
                      "w70": w70, "w70_succ": sum(wins[-70:]),
                      "w10": w10, "w10_succ": sum(wins[-10:]),
                      "last_win": wins[-1], "lose_streak": lose_streak,
-                     "win_streak": win_streak, "wins": wins, "wins2": wins2, "win_streak2": win_streak2})
+                     "win_streak": win_streak, "wins": wins})
     rows.sort(key=lambda r: (-r["comp"], -r["full"], -r["w70"], -r["w10"], int(r["slot"][1:])))
     return rows
 
@@ -185,14 +174,6 @@ def main():
                      f"只跑一期，失败归零往最后排")
     leader_rank = rows.index(leader) + 1
     leader_pred = list(leader["next_pred"])
-    # 第二组（连续成功最大，2026-12-17起也参与核对统计）：整组6码相同先去重，只留连胜最长代表（并列综合分最高），
-    # 再挑连胜期数最大的（并列挑综合分最高/综合排名靠前）
-    win_groups = {}
-    for r in rows:
-        win_groups.setdefault(r["next_pred"], []).append(r)
-    win_reps = [max(g, key=lambda r: (r["win_streak2"], r["comp"])) for g in win_groups.values()]
-    win_leader = max(win_reps, key=lambda r: (r["win_streak2"], -rows.index(r)))
-    win_pred = list(win_leader["next_pred"])
     lines = []
     lines.append(f"# 赛马榜（2026年反推综合排名，2026001–{latest}，共{n}期）")
     lines.append("")
@@ -204,16 +185,14 @@ def main():
     lines.append(f"正式预测方案：{leader['name']}（{pick_note}；综合排名第{leader_rank}名），综合分 {leader['comp']*100:.1f}%"
                  f"（全年{leader['full_succ']}/{leader['total']}={leader['full']*100:.1f}%，"
                  f"近70期{leader['w70_succ']}/70={leader['w70']*100:.1f}%，近10期{leader['w10_succ']}/10={leader['w10']*100:.0f}%）")
-    lines.append(f"下一期 {nxt} 正式预测（第一组·连续失败最大，两组都参与核对统计）：{leader_pred}")
-    lines.append(f"第二组（三中三二中二·连续成功最大，也参与核对统计；成功=开出的7个号里出现2或3个，特码在里面也算中）：{win_leader['name']}（连胜{win_leader['win_streak2']}期为当前最大，"
-                 f"综合分 {win_leader['comp']*100:.1f}%，综合排名第{rows.index(win_leader)+1}名），下一期 {nxt} 推荐：{win_pred}")
+    lines.append(f"下一期 {nxt} 正式预测（六不出号码·连续失败最大）：{leader_pred}")
     lines.append("")
-    lines.append("| 名次 | 方案 | 综合分 | 全年 | 近70期 | 近10期 | 上一期 | 当前连败 | 当前连胜（三中三二中二） | 下一期推荐6码 |")
-    lines.append("|---|---|---|---|---|---|---|---|---|---|")
+    lines.append("| 名次 | 方案 | 综合分 | 全年 | 近70期 | 近10期 | 上一期 | 当前连败 | 下一期推荐6码 |")
+    lines.append("|---|---|---|---|---|---|---|---|---|")
     for i, r in enumerate(top20, 1):
         lines.append(f"| {i} | {r['name']} | {r['comp']*100:.1f}% | {r['full_succ']}/{r['total']} = {r['full']*100:.1f}% "
                      f"| {r['w70_succ']}/70 = {r['w70']*100:.1f}% | {r['w10_succ']}/10 = {r['w10']*100:.0f}% "
-                     f"| {'成功' if r['last_win'] else '失败'} | {r['lose_streak']}期 | {r['win_streak2']}期 | {list(r['next_pred'])} |")
+                     f"| {'成功' if r['last_win'] else '失败'} | {r['lose_streak']}期 | {list(r['next_pred'])} |")
     Path(args.out).write_text("\n".join(lines) + "\n", encoding="utf-8")
     pred_file = Path(args.dir) / f"{nxt}_预测不可能出现6码.txt"
     pred_file.write_text(
@@ -226,11 +205,8 @@ def main():
         f"本期选出 {leader['name']}（{pick_note}），全年{leader['full_succ']}/{leader['total']}、"
         f"近70期{leader['w70_succ']}/70、近10期{leader['w10_succ']}/10 成功。"
         f"老100方案、A01-A44与B系列已全部作废，只用12种真神经网络。\n"
-        f"网页两组推荐（用户2026-12-16晚定、2026-12-17改定两组都参与统计）：\n"
-        f"第一组（连续失败最大）：{leader['name']}（连败{leader.get('eff_streak', leader['lose_streak'])}期，综合分{leader['comp']*100:.1f}%）："
-        + "、".join(f"{x:02d}" for x in leader_pred) + "（正式预测，两组都核对、都计入战绩）\n"
-        f"第二组（连续成功最大）：{win_leader['name']}（连胜{win_leader['win_streak2']}期，综合分{win_leader['comp']*100:.1f}%）："
-        + "、".join(f"{x:02d}" for x in win_pred) + "（也核对、也计入战绩）\n"
+        f"六不出号码（连续失败最大）：{leader['name']}（连败{leader.get('eff_streak', leader['lose_streak'])}期，综合分{leader['comp']*100:.1f}%）："
+        + "、".join(f"{x:02d}" for x in leader_pred) + "\n"
         f"12种方案的推荐见赛马榜：{args.out}\n\n"
         "概率参考（纯数学，非保证）：\n"
         "单号下一期不出现概率 42/49 ≈ 85.7%\n"
@@ -239,7 +215,6 @@ def main():
         f"待开奖后核对：{nxt}开奖号码 ____\n",
         encoding="utf-8")
     print(f"正式预测方案：{leader['name']}（{pick_note}，综合{leader['comp']*100:.1f}%），下一期{nxt}预测：{leader_pred}")
-    print(f"第二组（三中三二中二·连续成功最大，也参与核对统计）：{win_leader['name']}（连胜{win_leader['win_streak2']}期，综合{win_leader['comp']*100:.1f}%），推荐：{win_pred}")
     print(f"赛马榜已写 {args.out}，预测文件已写 {pred_file}")
 
 if __name__ == "__main__":
