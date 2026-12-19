@@ -1,11 +1,12 @@
 {
  "pool": "nn12",
  "zeroed": {
-  "N09_GAN判别式": 2026352
+  "N09_GAN判别式": 2026352,
+  "N12_Hopfield联想记忆": 2026353
  },
  "last_pick": {
-  "slot": "N12",
-  "name": "N12_Hopfield联想记忆",
-  "period": 2026353
+  "slot": "N11",
+  "name": "N11_RBF径向基网络",
+  "period": 2026354
  }
 }
