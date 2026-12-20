@@ -7,12 +7,15 @@
   去重后为正式方案池；每期挑连败次数最大的，只跑一期：失败连败归零往最后排
   （归零点存 roster.json 的 zeroed），下一期挑第2个最大连败的；成功了下一期同样重新挑。
   挑选记录存 roster.json 的 last_pick。roster.json 只存状态，不再存方案名单/进化。
+- 避开命中的（用户2026-12-20令）：上一期正式预测失败时命中的号码，下一期选方案时
+  整组含该号的方案跳过，在去重池里挑下一个最大连败且不含命中号的；全含则回退原选法。
+  303期模拟：基线109/303=36.0%，本规则111/303=36.6%。特码不动（失败时无命中号可避）。
 - 只留六不出号码一组（用户2026-12-18令去掉三中三二中二第2组，网页去掉、不再统计）；
   特码推荐12码另见 ~/workspace/macaujc/tema12.py。
 - schemes100.py、new_algos_old.py、new_algos_nn30.py 保留作历史，不再参与。神经网络每10期滚动重训。
 用法：python3 race.py [--dir ~/workspace/macaujc] [--out ~/workspace/macaujc/赛马榜.md]
 """
-import argparse, collections, hashlib, importlib.util, json, os
+import argparse, collections, hashlib, importlib.util, json, os, re
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -146,8 +149,18 @@ def main():
     by_name = {r["name"]: r for r in rows}
     periods = [d[0] for d in data[50:]]
     last_pick = roster.get("last_pick")
+    # 避开命中的：上一期(latest)正式预测命中的号码。正式预测以该期预测文件为准
+    # (同日重跑/规则变更时 roster 的 last_pick 已是下一期，文件仍是上一期正式预测)。
+    avoid = set()
+    prev_file = Path(args.dir) / f"{latest}_预测不可能出现6码.txt"
+    if prev_file.exists():
+        m = re.search(r"六不出号码[^：]*：[^：]*：([0-9、]+)", prev_file.read_text(encoding="utf-8"))
+        if m:
+            avoid = {int(x) for x in m.group(1).split("、")} & set(data[-1][1])
     leader = None; pick_note = ""
-    if last_pick and last_pick["period"] > latest and last_pick["name"] in by_name:
+    keep = (last_pick and last_pick["period"] > latest and last_pick["name"] in by_name
+            and not (avoid & set(by_name[last_pick["name"]]["next_pred"])))
+    if keep:
         leader = by_name[last_pick["name"]]
         pick_note = f"本期最大连败方案（已连败{leader['lose_streak']}期，只跑一期，失败归零往最后排）"
     else:
@@ -167,11 +180,16 @@ def main():
         for r in rows:
             groups.setdefault(r["next_pred"], []).append(r)
         reps = [max(g, key=lambda r: (r["eff_streak"], r["comp"])) for g in groups.values()]
-        leader = max(reps, key=lambda r: (r["eff_streak"], -rows.index(r)))
-        roster["last_pick"] = {"slot": leader["slot"], "name": leader["name"], "period": nxt}
+        cands = [r for r in reps if not (avoid & set(r["next_pred"]))] if avoid else reps
+        leader = max(cands or reps, key=lambda r: (r["eff_streak"], -rows.index(r)))
+        roster["last_pick"] = {"slot": leader["slot"], "name": leader["name"], "period": nxt,
+                               "avoid_hit": sorted(avoid)}
         save_roster(roster)
         pick_note = (f"去重后{len(reps)}组正式方案中连败{leader['eff_streak']}期为当前最大，"
                      f"只跑一期，失败归零往最后排")
+        if avoid:
+            pick_note += (f"；避开上一期命中的{'、'.join(f'{x:02d}' for x in sorted(avoid))}，"
+                          f"含该号的方案整组跳过" + ("（无不含该号的方案，回退原选法）" if not cands else ""))
     leader_rank = rows.index(leader) + 1
     leader_pred = list(leader["next_pred"])
     lines = []
@@ -181,7 +199,7 @@ def main():
     lines.append("综合排名 = 全年胜率×50% + 近70期胜率×30% + 近10期胜率×20%；"
                  "正式预测方案选法（用户2026-12-15定）：整组6码一模一样的直接排除、只留连败最长的代表，"
                  "去重后为正式方案池，每期挑当前连败期数最多的（并列挑综合排名最高的），只跑一期："
-                 "失败连败归零往最后排，下一期挑第2个最大连败的。老100方案、A01-A44与B系列已全部作废，只用12种真神经网络。")
+                 "失败连败归零往最后排，下一期挑第2个最大连败的；上一期命中的号码下一期避开，含该号的方案整组跳过（用户2026-12-20令）。老100方案、A01-A44与B系列已全部作废，只用12种真神经网络。")
     lines.append(f"正式预测方案：{leader['name']}（{pick_note}；综合排名第{leader_rank}名），综合分 {leader['comp']*100:.1f}%"
                  f"（全年{leader['full_succ']}/{leader['total']}={leader['full']*100:.1f}%，"
                  f"近70期{leader['w70_succ']}/70={leader['w70']*100:.1f}%，近10期{leader['w10_succ']}/10={leader['w10']*100:.0f}%）")
@@ -201,7 +219,7 @@ def main():
         + "、".join(f"{x:02d}" for x in leader_pred) + "\n\n"
         f"依据：赛马机制——12种真神经网络只用2026年历史反推，综合排名=全年胜率×50%+近70期×30%+近10期×20%，"
         f"12种全部参赛；正式预测方案选法：整组6码一模一样的直接排除、只留连败最长的代表，"
-        f"去重后为正式方案池，每期挑当前连败期数最多的，只跑一期：失败连败归零往最后排，下一期挑第2个最大连败的，"
+        f"去重后为正式方案池，每期挑当前连败期数最多的，只跑一期：失败连败归零往最后排，下一期挑第2个最大连败的，上一期命中的号码下一期避开、含该号的方案整组跳过，"
         f"本期选出 {leader['name']}（{pick_note}），全年{leader['full_succ']}/{leader['total']}、"
         f"近70期{leader['w70_succ']}/70、近10期{leader['w10_succ']}/10 成功。"
         f"老100方案、A01-A44与B系列已全部作废，只用12种真神经网络。\n"

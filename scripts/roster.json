@@ -5,8 +5,11 @@
   "N12_Hopfield联想记忆": 2026353
  },
  "last_pick": {
-  "slot": "N11",
-  "name": "N11_RBF径向基网络",
-  "period": 2026354
+  "slot": "N01",
+  "name": "N01_MLP单层W5",
+  "period": 2026354,
+  "avoid_hit": [
+   16
+  ]
  }
 }
