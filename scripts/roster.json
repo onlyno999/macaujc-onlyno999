@@ -2,14 +2,16 @@
  "pool": "nn12",
  "zeroed": {
   "N09_GAN判别式": 2026352,
-  "N12_Hopfield联想记忆": 2026353
+  "N12_Hopfield联想记忆": 2026353,
+  "N01_MLP单层W5": 2026354
  },
  "last_pick": {
-  "slot": "N01",
-  "name": "N01_MLP单层W5",
-  "period": 2026354,
+  "slot": "N04",
+  "name": "N04_GRU-W7",
+  "period": 2026355,
   "avoid_hit": [
-   16
+   24,
+   41
   ]
  }
 }
