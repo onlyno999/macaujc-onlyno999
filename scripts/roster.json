@@ -6,12 +6,9 @@
   "N01_MLP单层W5": 2026354
  },
  "last_pick": {
-  "slot": "N04",
-  "name": "N04_GRU-W7",
-  "period": 2026355,
-  "avoid_hit": [
-   24,
-   41
-  ]
+  "slot": "N10",
+  "name": "N10_ELM极限学习机",
+  "period": 2026356,
+  "avoid_hit": []
  }
 }
