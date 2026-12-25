@@ -7,11 +7,9 @@
   "N07_Transformer-W10": 2026358
  },
  "last_pick": {
-  "slot": "N03",
-  "name": "N03_LSTM-W7",
-  "period": 2026359,
-  "avoid_hit": [
-   11
-  ]
+  "slot": "N06",
+  "name": "N06_1D-CNN-W10",
+  "period": 2026360,
+  "avoid_hit": []
  }
 }
