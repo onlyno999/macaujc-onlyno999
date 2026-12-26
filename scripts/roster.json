@@ -4,12 +4,16 @@
   "N09_GAN判别式": 2026357,
   "N12_Hopfield联想记忆": 2026353,
   "N01_MLP单层W5": 2026354,
-  "N07_Transformer-W10": 2026358
+  "N07_Transformer-W10": 2026358,
+  "N06_1D-CNN-W10": 2026360
  },
  "last_pick": {
-  "slot": "N06",
-  "name": "N06_1D-CNN-W10",
-  "period": 2026360,
-  "avoid_hit": []
+  "slot": "N02",
+  "name": "N02_MLP双层W10",
+  "period": 2026361,
+  "avoid_hit": [
+   11,
+   27
+  ]
  }
 }
