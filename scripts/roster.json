@@ -5,15 +5,15 @@
   "N12_Hopfield联想记忆": 2026353,
   "N01_MLP单层W5": 2026354,
   "N07_Transformer-W10": 2026358,
-  "N06_1D-CNN-W10": 2026360
+  "N06_1D-CNN-W10": 2026360,
+  "N02_MLP双层W10": 2026361
  },
  "last_pick": {
-  "slot": "N02",
-  "name": "N02_MLP双层W10",
-  "period": 2026361,
+  "slot": "N05",
+  "name": "N05_LSTM-W14",
+  "period": 2026362,
   "avoid_hit": [
-   11,
-   27
+   5
   ]
  }
 }
