@@ -9,11 +9,27 @@
   "N02_MLP双层W10": 2026361
  },
  "last_pick": {
-  "slot": "N05",
-  "name": "N05_LSTM-W14",
-  "period": 2026362,
-  "avoid_hit": [
-   5
-  ]
+  "slot": "N10",
+  "name": "N10_ELM极限学习机",
+  "period": 2026363,
+  "avoid_hit": [],
+  "eff": 3,
+  "raw_pred": [
+   4,
+   8,
+   10,
+   24,
+   29,
+   37
+  ],
+  "final_pred": [
+   4,
+   8,
+   10,
+   24,
+   29,
+   37
+  ],
+  "g1_swaps": []
  }
 }
