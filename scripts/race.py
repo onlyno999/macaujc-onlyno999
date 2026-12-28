@@ -12,6 +12,14 @@
   303期模拟：基线109/303=36.0%，本规则111/303=36.6%。特码不动（失败时无命中号可避）。
 - 只留六不出号码一组（用户2026-12-18令去掉三中三二中二第2组，网页去掉、不再统计）；
   特码推荐12码另见 ~/workspace/macaujc/tema12.py。
+- G1失败即修正（用户2026-12-28令转正，2026363期起生效，2026362期已发预测不改）：
+  12个公式里连败最大、还没成功的那套必须拿失败记录反推修正后再用（连败4次只是举例、
+  不是阈值）。选法不变，在选出的6码之上修正：挑中方案连败eff>=1就修，换号上限
+  =min(eff,3)；换出条件同F3——该号在已核对正式预测中被选t>=3次且平滑命中率
+  (h+1)/(t+4)>0.30（t/h每晚从预测文件+history.txt已开奖期自动算，含刚核对完的上一期）；
+  换入按12方案共识高、风险低、号小排序，不换入上一期命中号、不换入本身触发换出条件的号。
+  311期模拟G1 122/311=39.2%对基线115/311=37.0%，差距在±2.7个百分点标准误内、
+  且有事后挑选偏差，证据不足已明示，用户仍令转正（如实记录，不虚报）。
 - schemes100.py、new_algos_old.py、new_algos_nn30.py 保留作历史，不再参与。神经网络每10期滚动重训。
 用法：python3 race.py [--dir ~/workspace/macaujc] [--out ~/workspace/macaujc/赛马榜.md]
 """
@@ -122,6 +130,69 @@ def backtest(schemes, data, feats, cache):
     rows.sort(key=lambda r: (-r["comp"], -r["full"], -r["w70"], -r["w10"], int(r["slot"][1:])))
     return rows
 
+def parse_formal_pred(text):
+    """从预测文件取正式6码（G1修正后的最终号码）。优先「六不出号码」行，
+    旧文件退回标题行第一组6码。"""
+    m = re.search(r"六不出号码（连续失败最大）：[^（]+（连败\d+期，综合分[0-9.]+%）："
+                  r"([0-9]{1,2}(?:、[0-9]{1,2}){5})", text)
+    if not m:
+        idx = text.find("预测不可能出现的6个号码")
+        if idx < 0:
+            return []
+        m = re.search(r"([0-9]{1,2}(?:[、，, ]+[0-9]{1,2}){5})", text[idx:])
+        if not m:
+            return []
+        return [int(x) for x in re.split(r"[、，, ]+", m.group(1).strip()) if x.strip().isdigit()]
+    return [int(x) for x in m.group(1).split("、")]
+
+def formal_history_counts(pred_dir, data):
+    """G1的t/h：每个号在已核对正式预测中被选次数t、命中次数h。
+    只算已开奖期（期号在data里）的预测文件，刚核对完的上一期自动计入；
+    未开奖的下一期预测文件不算。"""
+    drawn = {p: set(nums) for p, nums in data}
+    pred_count = collections.Counter(); hit_count = collections.Counter(); used = []
+    for f in sorted(Path(pred_dir).glob("*_预测不可能出现6码.txt")):
+        m = re.match(r"(\d+)_预测不可能出现6码\.txt$", f.name)
+        if not m:
+            continue
+        period = int(m.group(1))
+        if period not in drawn:
+            continue
+        pred = parse_formal_pred(f.read_text(encoding="utf-8", errors="replace"))
+        if len(pred) != 6:
+            continue
+        used.append(period)
+        for x in pred:
+            pred_count[x] += 1
+        for x in set(pred) & drawn[period]:
+            hit_count[x] += 1
+    return pred_count, hit_count, used
+
+def g1_correct(raw_pred, eff, pred_count, hit_count, avoid, consensus):
+    """G1失败即修正，与sim_losing_streak_fix.py的G1逐项一致：
+    eff>=1就修，换号上限=min(eff,3)；换出t>=3且(h+1)/(t+4)>0.30的号
+    （风险高者先换）；换入按12方案共识高、风险低、号小，
+    不换入avoid（上一期命中号）、不换入本身触发换出条件的号。
+    返回(final, swaps, cap)，swaps=[(换出,换入),...]。"""
+    final = list(raw_pred)
+    if eff < 1:
+        return final, [], 0
+    cap = min(eff, 3)
+    risk = {x: (hit_count[x] + 1) / (pred_count[x] + 4) for x in C}
+    bad = lambda x: pred_count[x] >= 3 and risk[x] > 0.30
+    to_swap = sorted([x for x in final if bad(x)], key=lambda x: (-risk[x], x))[:cap]
+    swaps = []
+    for old in to_swap:
+        cand = [x for x in C if x not in final and x not in avoid and not bad(x)]
+        if not cand:
+            break
+        new = min(cand, key=lambda x: (-consensus[x], risk[x], x))
+        final[final.index(old)] = new
+        swaps.append((old, new))
+    if swaps:
+        final = sorted(final)
+    return final, swaps, cap
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dir", default=str(Path.home() / "workspace" / "macaujc"))
@@ -157,23 +228,25 @@ def main():
         m = re.search(r"六不出号码[^：]*：[^：]*：([0-9、]+)", prev_file.read_text(encoding="utf-8"))
         if m:
             avoid = {int(x) for x in m.group(1).split("、")} & set(data[-1][1])
+    def eff_streak(r):
+        zp = zeroed.get(r["name"], 0); cnt = 0
+        for per, w in zip(reversed(periods), reversed(r["wins"])):
+            if per <= zp or w == 1: break
+            cnt += 1
+        return cnt
     leader = None; pick_note = ""
     keep = (last_pick and last_pick["period"] > latest and last_pick["name"] in by_name
             and not (avoid & set(by_name[last_pick["name"]]["next_pred"])))
     if keep:
         leader = by_name[last_pick["name"]]
-        pick_note = f"本期最大连败方案（已连败{leader['lose_streak']}期，只跑一期，失败归零往最后排）"
+        for r in rows:
+            r["eff_streak"] = eff_streak(r)
+        pick_note = f"本期最大连败方案（已连败{leader['eff_streak']}期，只跑一期，失败归零往最后排）"
     else:
         if last_pick and last_pick["period"] == latest and last_pick["name"] in by_name:
             if by_name[last_pick["name"]]["last_win"] == 0:
                 zeroed[last_pick["name"]] = latest
                 print(f"归零往最后排：{last_pick['name']}（{latest}期被挑中仍失败）")
-        def eff_streak(r):
-            zp = zeroed.get(r["name"], 0); cnt = 0
-            for per, w in zip(reversed(periods), reversed(r["wins"])):
-                if per <= zp or w == 1: break
-                cnt += 1
-            return cnt
         for r in rows:
             r["eff_streak"] = eff_streak(r)
         groups = {}
@@ -191,7 +264,32 @@ def main():
             pick_note += (f"；避开上一期命中的{'、'.join(f'{x:02d}' for x in sorted(avoid))}，"
                           f"含该号的方案整组跳过" + ("（无不含该号的方案，回退原选法）" if not cands else ""))
     leader_rank = rows.index(leader) + 1
-    leader_pred = list(leader["next_pred"])
+    raw_pred = list(leader["next_pred"])
+    # G1失败即修正（2026363期起）：t/h从已核对正式预测自动算，含刚开奖的latest期
+    eff = leader["eff_streak"]
+    pred_count, hit_count, formal_used = formal_history_counts(args.dir, data)
+    consensus = collections.Counter(x for r in rows for x in r["next_pred"])
+    leader_pred, g1_swaps, g1_cap = g1_correct(raw_pred, eff, pred_count, hit_count, avoid, consensus)
+    fmt = lambda xs: "、".join(f"{x:02d}" for x in xs)
+    if eff < 1:
+        g1_note = f"G1失败即修正未触发（eff=0，挑中方案当前无连败），正式6码即原方案6码：{fmt(leader_pred)}"
+    elif g1_swaps:
+        swap_txt = "；".join(
+            f"换出{old:02d}（正式预测被选t={pred_count[old]}次、命中h={hit_count[old]}次、"
+            f"平滑命中率{(hit_count[old]+1)/(pred_count[old]+4):.2f}）→换入{new:02d}"
+            for old, new in g1_swaps)
+        g1_note = (f"G1失败即修正已触发（eff={eff}，换号上限min(eff,3)={g1_cap}，"
+                   f"t/h依据已核对正式预测{len(formal_used)}期）：原方案6码：{fmt(raw_pred)}；"
+                   f"{swap_txt}；修正后正式6码：{fmt(leader_pred)}")
+    else:
+        g1_note = (f"G1失败即修正已触发但无可换（eff={eff}，换号上限min(eff,3)={g1_cap}，"
+                   f"原方案6码无老翻车号或无合格换入号，t/h依据已核对正式预测{len(formal_used)}期）："
+                   f"原方案6码：{fmt(raw_pred)}；修正后正式6码：{fmt(leader_pred)}")
+    if not keep:
+        roster["last_pick"].update({"eff": eff, "raw_pred": raw_pred,
+                                    "final_pred": leader_pred,
+                                    "g1_swaps": [list(s) for s in g1_swaps]})
+        save_roster(roster)
     lines = []
     lines.append(f"# 赛马榜（2026年反推综合排名，2026001–{latest}，共{n}期）")
     lines.append("")
@@ -199,11 +297,15 @@ def main():
     lines.append("综合排名 = 全年胜率×50% + 近70期胜率×30% + 近10期胜率×20%；"
                  "正式预测方案选法（用户2026-12-15定）：整组6码一模一样的直接排除、只留连败最长的代表，"
                  "去重后为正式方案池，每期挑当前连败期数最多的（并列挑综合排名最高的），只跑一期："
-                 "失败连败归零往最后排，下一期挑第2个最大连败的；上一期命中的号码下一期避开，含该号的方案整组跳过（用户2026-12-20令）。老100方案、A01-A44与B系列已全部作废，只用12种真神经网络。")
+                 "失败连败归零往最后排，下一期挑第2个最大连败的；上一期命中的号码下一期避开，含该号的方案整组跳过（用户2026-12-20令）；"
+                 "G1失败即修正（用户2026-12-28令转正，2026363期起）：挑中方案连败eff>=1就拿失败记录修正再用，换号上限min(eff,3)，"
+                 "换出正式预测中t>=3且平滑命中率(h+1)/(t+4)>0.30的老翻车号，换入按12方案共识高、风险低、号小，不换入上一期命中号。"
+                 "老100方案、A01-A44与B系列已全部作废，只用12种真神经网络。")
     lines.append(f"正式预测方案：{leader['name']}（{pick_note}；综合排名第{leader_rank}名），综合分 {leader['comp']*100:.1f}%"
                  f"（全年{leader['full_succ']}/{leader['total']}={leader['full']*100:.1f}%，"
                  f"近70期{leader['w70_succ']}/70={leader['w70']*100:.1f}%，近10期{leader['w10_succ']}/10={leader['w10']*100:.0f}%）")
-    lines.append(f"下一期 {nxt} 正式预测（六不出号码·连续失败最大）：{leader_pred}")
+    lines.append(f"下一期 {nxt} 正式预测（六不出号码·连续失败最大·G1修正后）：{leader_pred}")
+    lines.append(g1_note)
     lines.append("")
     lines.append("| 名次 | 方案 | 综合分 | 全年 | 近70期 | 近10期 | 上一期 | 当前连败 | 下一期推荐6码 |")
     lines.append("|---|---|---|---|---|---|---|---|---|")
@@ -222,9 +324,13 @@ def main():
         f"去重后为正式方案池，每期挑当前连败期数最多的，只跑一期：失败连败归零往最后排，下一期挑第2个最大连败的，上一期命中的号码下一期避开、含该号的方案整组跳过，"
         f"本期选出 {leader['name']}（{pick_note}），全年{leader['full_succ']}/{leader['total']}、"
         f"近70期{leader['w70_succ']}/70、近10期{leader['w10_succ']}/10 成功。"
+        f"G1失败即修正（用户2026-12-28令转正）：失败就修正再用，eff>=1就修、换号上限min(eff,3)、"
+        f"换出正式预测中t>=3且(h+1)/(t+4)>0.30的老翻车号；311期模拟122/311=39.2%对基线115/311=37.0%，"
+        f"差距在标准误内、证据不足已明示，用户仍令转正。"
         f"老100方案、A01-A44与B系列已全部作废，只用12种真神经网络。\n"
-        f"六不出号码（连续失败最大）：{leader['name']}（连败{leader.get('eff_streak', leader['lose_streak'])}期，综合分{leader['comp']*100:.1f}%）："
+        f"六不出号码（连续失败最大）：{leader['name']}（连败{eff}期，综合分{leader['comp']*100:.1f}%）："
         + "、".join(f"{x:02d}" for x in leader_pred) + "\n"
+        + g1_note + "\n"
         f"12种方案的推荐见赛马榜：{args.out}\n\n"
         "概率参考（纯数学，非保证）：\n"
         "单号下一期不出现概率 42/49 ≈ 85.7%\n"
@@ -232,7 +338,8 @@ def main():
         "开奖是随机的，没有任何号码是真正“不可能出现”的，以上仅供娱乐参考。\n"
         f"待开奖后核对：{nxt}开奖号码 ____\n",
         encoding="utf-8")
-    print(f"正式预测方案：{leader['name']}（{pick_note}，综合{leader['comp']*100:.1f}%），下一期{nxt}预测：{leader_pred}")
+    print(f"正式预测方案：{leader['name']}（{pick_note}，综合{leader['comp']*100:.1f}%），下一期{nxt}预测（G1修正后）：{leader_pred}")
+    print(g1_note)
     print(f"赛马榜已写 {args.out}，预测文件已写 {pred_file}")
 
 if __name__ == "__main__":
