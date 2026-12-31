@@ -24,7 +24,14 @@
 用法：python3 race.py [--dir ~/workspace/macaujc] [--out ~/workspace/macaujc/赛马榜.md]
 """
 import argparse, collections, hashlib, importlib.util, json, os, re
+from datetime import date, timedelta
 from pathlib import Path
+
+def next_period(p):
+    """期号=年份*1000+年内天数，跨年自动进位（2026365→2027001）。"""
+    y, doy = divmod(p, 1000)
+    nd = date(y, 1, 1) + timedelta(days=doy)
+    return nd.year * 1000 + nd.timetuple().tm_yday
 
 HERE = Path(__file__).resolve().parent
 ROSTER_PATH = HERE / "roster.json"
@@ -84,7 +91,7 @@ def enrich(feat, prior):
     last = prior[-1][1] if prior else []
     feat["_last"] = list(last)
     feat["_prior"] = [nums for _, nums in prior]
-    feat["_period"] = (prior[-1][0] + 1) if prior else 0
+    feat["_period"] = next_period(prior[-1][0]) if prior else 0
     cooc = collections.Counter()
     for _, nums in prior:
         s = set(nums)
@@ -200,7 +207,7 @@ def main():
     args = ap.parse_args()
     be = load_be()
     data = [d for d in be.data if d[0] >= 2026001]
-    n = len(data); latest = data[-1][0]; nxt = latest + 1
+    n = len(data); latest = data[-1][0]; nxt = next_period(latest)
     roster = load_roster()
     feats = [enrich(be.stats(data[:idx]), data[:idx]) for idx in range(50, n)]
     cache = load_cache()

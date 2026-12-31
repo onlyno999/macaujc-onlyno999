@@ -7,29 +7,33 @@
   "N07_Transformer-W10": 2026358,
   "N06_1D-CNN-W10": 2026360,
   "N02_MLP双层W10": 2026361,
-  "N10_ELM极限学习机": 2026363
+  "N10_ELM极限学习机": 2026363,
+  "N08_Autoencoder重构": 2026365
  },
  "last_pick": {
-  "slot": "N08",
-  "name": "N08_Autoencoder重构",
-  "period": 2026365,
-  "avoid_hit": [],
-  "eff": 1,
-  "raw_pred": [
-   5,
-   14,
-   25,
+  "slot": "N04",
+  "name": "N04_GRU-W7",
+  "period": 2027001,
+  "avoid_hit": [
    41,
-   42,
-   45
+   42
+  ],
+  "eff": 2,
+  "raw_pred": [
+   2,
+   4,
+   29,
+   32,
+   35,
+   48
   ],
   "final_pred": [
-   5,
-   14,
-   25,
-   41,
-   42,
-   45
+   2,
+   4,
+   29,
+   32,
+   35,
+   48
   ],
   "g1_swaps": []
  }
