@@ -11,29 +11,26 @@
   "N08_Autoencoder重构": 2026365
  },
  "last_pick": {
-  "slot": "N04",
-  "name": "N04_GRU-W7",
-  "period": 2027001,
-  "avoid_hit": [
-   41,
+  "slot": "N03",
+  "name": "N03_LSTM-W7",
+  "period": 2027002,
+  "avoid_hit": [],
+  "eff": 3,
+  "raw_pred": [
+   4,
+   18,
+   27,
+   28,
+   35,
    42
   ],
-  "eff": 2,
-  "raw_pred": [
-   2,
-   4,
-   29,
-   32,
-   35,
-   48
-  ],
   "final_pred": [
-   2,
    4,
-   29,
-   32,
+   18,
+   27,
+   28,
    35,
-   48
+   42
   ],
   "g1_swaps": []
  }
